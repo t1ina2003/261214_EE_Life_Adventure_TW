@@ -42,7 +42,7 @@
     .app {
       width: min(100%, 820px);
       margin: auto;
-      padding: 16px 14px calc(32px + env(safe-area-inset-bottom));
+      padding: 10px 12px calc(28px + env(safe-area-inset-bottom));
     }
 
     .panel, .card {
@@ -163,22 +163,34 @@
     .btn.pink { background: var(--pink); }
     .btn.blue { background: var(--blue); }
     .btn.green { background: var(--green); }
-    .btn.small { width: auto; padding: 8px 12px; }
+    .btn.small { width: auto; min-height: 40px; padding: 6px 12px; }
 
     .top-actions {
       display: flex;
       gap: 8px;
       justify-content: flex-end;
       flex-wrap: wrap;
-      margin-bottom: 12px;
+      margin-bottom: 8px;
     }
+    #game-title { padding: 7px 12px; font-size: clamp(1.1rem, 5vw, 1.55rem); }
+    .scene-banner {
+      position: relative;
+      height: clamp(84px, 24vw, 132px);
+      margin-top: 12px;
+      border: 3px solid var(--ink);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      background: #ddd;
+    }
+    .scene-banner img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 32%; }
+    .scene-banner .scene-label { position: absolute; left: 10px; bottom: 10px; margin: 0; }
 
     .stage { display: block; font-size: .8rem; margin-bottom: 3px; }
-    .scene-label { margin: 16px 0 12px; background: var(--green); }
+    .scene-label { background: var(--green); }
 
-    details.stats-panel { margin: 0 0 18px; }
+    details.stats-panel { margin: 12px 0 0; padding: 8px 12px; }
     details.stats-panel summary {
-      min-height: 48px;
+      min-height: 40px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -193,20 +205,21 @@
     .stats {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 10px;
-      padding-top: 10px;
+      gap: 6px;
+      padding-top: 8px;
     }
+    #stats-summary { font-size: .8rem; font-weight: 800; }
 
     .stat {
       min-width: 0;
-      padding: 8px;
+      padding: 5px 7px;
       border: 2px solid var(--ink);
       background: #fffdf5;
     }
 
-    .stat-head { display: flex; justify-content: space-between; gap: 5px; font-size: .85rem; font-weight: 900; }
+    .stat-head { display: flex; justify-content: space-between; gap: 5px; font-size: .78rem; font-weight: 900; }
     .stat-head span:last-child { white-space: nowrap; }
-    .bar { height: 10px; margin-top: 5px; border: 2px solid var(--ink); background: #eee; }
+    .bar { height: 6px; margin-top: 3px; border: 2px solid var(--ink); background: #eee; }
     .bar-fill { height: 100%; background: var(--blue); }
     .stat[data-key="liver"] .bar-fill { background: #ff7e78; }
     .stat[data-key="money"] .bar-fill { background: var(--green); }
@@ -214,15 +227,59 @@
     .stat[data-key="social"] .bar-fill { background: var(--pink); }
     .stat[data-key="pride"] .bar-fill { background: #c6a4ff; }
     .stat[data-key="skill"] .bar-fill { background: var(--orange); }
-    .stat-note { margin: 10px 0 0; font-size: .78rem; }
+    .stat-note { margin: 6px 0 0; font-size: .72rem; }
 
-    .dialogue-wrap { position: relative; margin-top: 24px; }
-    .speaker { position: absolute; top: -15px; left: 14px; z-index: 1; background: var(--pink); }
-    .dialogue {
+    .dialogue-wrap { display: flex; gap: 10px; align-items: stretch; margin-top: 16px; }
+    .portrait-card {
+      position: relative;
+      flex: 0 0 118px;
+      width: 118px;
+      margin: 0;
+      border: 3px solid var(--ink);
+      background: white;
+      box-shadow: var(--shadow);
+      cursor: pointer;
+    }
+    .portrait-card img {
       display: block;
       width: 100%;
-      min-height: 145px;
-      padding: 30px 17px 36px;
+      height: 132px;
+      object-fit: cover;
+      object-position: center 18%;
+      background: #eee4c8;
+    }
+    .portrait-card .speaker {
+      position: absolute;
+      top: -12px;
+      left: -6px;
+      z-index: 1;
+      max-width: 128px;
+      padding: 3px 8px;
+      font-size: .85rem;
+      transform: rotate(-2deg);
+      background: var(--pink);
+      white-space: nowrap;
+    }
+    .expression-label {
+      display: block;
+      padding: 4px 4px 5px;
+      border-top: 3px solid var(--ink);
+      background: var(--yellow);
+      font-size: .78rem;
+      font-weight: 900;
+      text-align: center;
+    }
+    @keyframes portrait-pop {
+      0% { transform: translateX(-14px) scale(.94) rotate(-2deg); }
+      60% { transform: translateX(2px) scale(1.03) rotate(1deg); }
+      100% { transform: translateX(0) scale(1) rotate(0); }
+    }
+    .portrait-card.pop { animation: portrait-pop .3s ease-out; }
+    .dialogue {
+      flex: 1;
+      min-width: 0;
+      min-height: 168px;
+      padding: 16px 14px 30px;
       border: 3px solid var(--ink);
       background: white;
       box-shadow: var(--shadow);
@@ -230,16 +287,17 @@
       cursor: pointer;
       white-space: pre-wrap;
       overflow-wrap: anywhere;
+      position: relative;
     }
-    .dialogue-text { font-size: 1.08rem; font-weight: 700; }
-    .dialogue-hint { display: block; margin-top: 16px; text-align: right; font-size: .8rem; font-weight: 800; }
+    .dialogue-text { font-size: 1.05rem; font-weight: 700; }
+    .dialogue-hint { position: absolute; right: 12px; bottom: 8px; font-size: .8rem; font-weight: 800; }
 
-    .choices { display: grid; gap: 12px; margin-top: 20px; }
+    .choices { display: grid; gap: 8px; margin-top: 12px; }
     .choice {
       display: block;
       width: 100%;
-      min-height: 56px;
-      padding: 12px 14px;
+      min-height: 48px;
+      padding: 9px 12px;
       border: 3px solid var(--ink);
       background: #fff;
       box-shadow: var(--shadow);
@@ -336,8 +394,15 @@
       .button-grid.home-buttons { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
 
+    @media (max-width: 480px) {
+      .portrait-card { flex-basis: 104px; width: 104px; }
+      .portrait-card img { height: 118px; }
+      .dialogue { min-height: 152px; padding: 12px 11px 28px; }
+      .dialogue-text { font-size: 1rem; }
+    }
+
     @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after { scroll-behavior: auto !important; }
+      *, *::before, *::after { scroll-behavior: auto !important; animation: none !important; }
     }
   </style>
 </head>
@@ -349,9 +414,9 @@
         <h1 id="home-title" class="title-strip">電機系人生模擬器：從大一到分紅</h1>
         <p class="subtitle">從期中考、爆肝實驗室到職涯岔路，你的電機人生由你選！64 個節點、239 句對話、14 種結局——你會走到哪一張梗圖？</p>
         <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px">
-          <img src="assets/endings/paper.jpg" alt="紙醉金迷梗圖" style="width:100%;height:110px;object-fit:cover;border:3px solid #171717">
-          <img src="assets/endings/taipower.jpg" alt="台電區處梗圖" style="width:100%;height:110px;object-fit:cover;border:3px solid #171717">
-          <img src="assets/endings/dog.jpg" alt="快樂小狗梗圖" style="width:100%;height:110px;object-fit:cover;border:3px solid #171717">
+          <img src="assets/portraits/hero-rich.jpg?v=2" alt="得意有錢臉梗圖肖像" style="width:100%;height:110px;object-fit:cover;object-position:center 20%;border:3px solid #171717">
+          <img src="assets/portraits/hero-tired.jpg?v=2" alt="熬夜崩潰臉梗圖肖像" style="width:100%;height:110px;object-fit:cover;object-position:center 20%;border:3px solid #171717">
+          <img src="assets/portraits/happy.jpg?v=2" alt="快樂小狗臉梗圖肖像" style="width:100%;height:110px;object-fit:cover;object-position:center 20%;border:3px solid #171717">
         </div>
       </div>
 
@@ -391,16 +456,23 @@
         <button class="btn small home-button" type="button">回首頁</button>
       </div>
       <h2 id="game-title" class="title-strip"><span id="game-stage" class="stage"></span><span id="game-node-title"></span></h2>
-      <span id="game-scene" class="sticker scene-label"></span>
+      <div class="scene-banner">
+        <img id="scene-img" src="assets/scenes/scene-campus.jpg?v=2" alt="場景圖">
+        <span id="game-scene" class="sticker scene-label"></span>
+      </div>
 
-      <details class="panel stats-panel" open>
-        <summary>人生數值 <span class="sr-only"></span></summary>
+      <details class="panel stats-panel">
+        <summary>人生數值 <span id="stats-summary"></span></summary>
         <div id="game-stats" class="stats"></div>
         <p class="stat-note">肝越高越糟；存款單位為萬，可為負數。</p>
       </details>
 
       <div id="dialogue-wrap" class="dialogue-wrap">
-        <span id="speaker" class="sticker speaker"></span>
+        <figure id="portrait-card" class="portrait-card" title="點一下推進對話">
+          <span id="speaker" class="sticker speaker"></span>
+          <img id="portrait-img" src="assets/portraits/hero-calm.jpg?v=2" alt="說話者肖像">
+          <figcaption id="expression-label" class="expression-label">平靜臉</figcaption>
+        </figure>
         <button id="dialogue-button" class="dialogue" type="button" aria-label="推進對話">
           <span id="dialogue-text" class="dialogue-text"></span>
           <span id="dialogue-hint" class="dialogue-hint">點一下繼續 ▶</span>
@@ -463,7 +535,8 @@
   </dialog>
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="data.js"></script>
+  <script src="data.js?v=2"></script>
+  <script src="portraits.js?v=2"></script>
   <script>
     (() => {
       "use strict";
@@ -504,6 +577,7 @@
       let displayedChars = 0;
       let typingTimer = null;
       let toastTimer = null;
+      let lastPortraitKey = "";
 
       function safeText(value, fallback = "") {
         return value == null ? fallback : String(value);
@@ -577,6 +651,30 @@
         return element;
       }
 
+      function versioned(url) {
+        const value = safeText(url);
+        return value && !value.includes("?") ? value + "?v=2" : value;
+      }
+
+      function updatePortrait(line, node) {
+        const system = window.PORTRAIT_SYSTEM;
+        const result = system && typeof system.portraitFor === "function"
+          ? system.portraitFor(line, node, state ? state.stats : {})
+          : { key: "calm", src: "assets/portraits/hero-calm.jpg?v=2", label: "平靜臉" };
+        const img = document.getElementById("portrait-img");
+        img.src = result.src;
+        img.alt = safeText(line && line.who, "旁白") + "肖像（" + result.label + "）";
+        document.getElementById("expression-label").textContent = result.label;
+        const identity = safeText(line && line.who) + "|" + result.key + "|" + result.label;
+        if (identity !== lastPortraitKey) {
+          lastPortraitKey = identity;
+          const card = document.getElementById("portrait-card");
+          card.classList.remove("pop");
+          void card.offsetWidth;
+          card.classList.add("pop");
+        }
+      }
+
       function renderStats(container, stats) {
         container.replaceChildren();
         for (const key of STAT_KEYS) {
@@ -593,6 +691,11 @@
           bar.append(fill);
           item.append(head, bar);
           container.append(item);
+        }
+        if (container.id === "game-stats") {
+          document.getElementById("stats-summary").textContent =
+            "GPA " + formatNumber(stats.gpa) + "・肝 " + formatNumber(stats.liver) +
+            "・存款 " + formatNumber(stats.money) + "萬・快樂 " + formatNumber(stats.happy) + "（點開看全部）";
         }
       }
 
@@ -691,6 +794,14 @@
         document.getElementById("game-stage").textContent = safeText(node.stage, "人生進行中");
         document.getElementById("game-node-title").textContent = safeText(node.title, "人生選擇");
         document.getElementById("game-scene").textContent = safeText(node.scene, "場景");
+        const sceneSystem = window.PORTRAIT_SYSTEM;
+        const sceneResult = sceneSystem && typeof sceneSystem.sceneFor === "function"
+          ? sceneSystem.sceneFor(node)
+          : { src: "assets/scenes/scene-campus.jpg?v=2" };
+        const sceneImg = document.getElementById("scene-img");
+        sceneImg.src = sceneResult.src;
+        sceneImg.alt = safeText(node.scene, "場景") + "場景圖";
+        lastPortraitKey = "";
         renderStats(document.getElementById("game-stats"), state.stats);
         document.getElementById("choices").classList.add("hidden");
         lineIndex = 0;
@@ -699,7 +810,11 @@
           document.getElementById("dialogue-wrap").classList.remove("hidden");
           startLine();
         } else {
-          document.getElementById("dialogue-wrap").classList.add("hidden");
+          document.getElementById("dialogue-wrap").classList.remove("hidden");
+          document.getElementById("speaker").textContent = "旁白";
+          document.getElementById("dialogue-text").textContent = "（選一個行動吧）";
+          document.getElementById("dialogue-hint").textContent = "選一個吧 ↓";
+          updatePortrait({ who: "旁白", text: "" }, node);
           renderChoices();
         }
       }
@@ -713,6 +828,7 @@
         const characters = Array.from(text);
         const textElement = document.getElementById("dialogue-text");
         document.getElementById("speaker").textContent = safeText(line.who, "旁白");
+        updatePortrait(line, node);
         document.getElementById("dialogue-hint").textContent = "點一下補完 ▶";
         textElement.textContent = "";
         displayedChars = 0;
@@ -749,7 +865,7 @@
         if (lineIndex < lines.length) {
           startLine();
         } else {
-          document.getElementById("dialogue-wrap").classList.add("hidden");
+          document.getElementById("dialogue-hint").textContent = "選一個吧 ↓";
           renderChoices();
         }
       }
@@ -955,7 +1071,7 @@
         if (ending.img) {
           const img = document.createElement("img");
           img.className = "ending-image";
-          img.src = safeText(ending.img);
+          img.src = versioned(ending.img);
           img.alt = safeText(ending.title, "結局插圖");
           img.addEventListener("error", () => { img.hidden = true; });
           wrapper.append(img);
@@ -1008,7 +1124,7 @@
           button.disabled = !isUnlocked;
           if (ending.img) {
             const img = document.createElement("img");
-            img.src = safeText(ending.img);
+            img.src = versioned(ending.img);
             img.alt = isUnlocked ? safeText(ending.title, "結局縮圖") : "未解鎖結局";
             img.loading = "lazy";
             img.addEventListener("error", () => { img.hidden = true; });
@@ -1109,6 +1225,7 @@
         else goHome();
       });
       document.getElementById("dialogue-button").addEventListener("click", advanceDialogue);
+      document.getElementById("portrait-card").addEventListener("click", advanceDialogue);
       document.getElementById("replay-button").addEventListener("click", restart);
       document.getElementById("share-button").addEventListener("click", copyShare);
       document.querySelectorAll(".home-button").forEach(button => button.addEventListener("click", goHome));
