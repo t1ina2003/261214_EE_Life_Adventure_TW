@@ -1,0 +1,2274 @@
+Reading additional input from stdin...
+OpenAI Codex v0.164.0-alpha.9
+--------
+workdir: /home/hatch/workspace/261214_EE_Life_Adventure_TW
+model: gpt-6.1-terra
+provider: openai
+approval: never
+sandbox: read-only
+reasoning effort: none
+reasoning summaries: none
+session id: 01a2743c-cac7-7860-a078-0672efa59157
+--------
+user
+你是 Codex，負責遊戲引擎。不要使用任何工具，直接輸出完整 HTML 程式碼（只輸出 HTML，不要 markdown fence，不要說明），我會存成 index.html。
+純靜態無 build step、手機優先、meme漫畫感（粗黑框、結局卡標題條、貼紙標籤）、繁體中文 UI、不要外部 CDN/字型。
+資料由外部 data.js 提供：<script src="data.js"></script> 必須放在主 script 前，window.GAME_DATA={nodes:[{id,stage,title,scene,lines:[{who,text}],choices:[{text,sub,effects:{gpa,liver,money,happy,social,pride,skill},flags:{},next,toast,req:{min:{gpa:60},label:"..."}}]}],randoms:[同格式 next:"RETURN"],endings:[{id,type,title,tagline,text,verdict,img}]}
+數值 gpa/liver/happy/social/pride/skill 0~100 clamp，money 存款(萬)可負，肝越高越糟。
+功能（全部真的能跑）：
+1 開始畫面：標題「電機系人生模擬器：從大一到分紅」、副標、選性別(男/女/不說，flags.gender='male'/'female'/'na')、選背景(一般家庭 normal/家裡有礦 rich/鄉下小孩 rural/學霸 genius，flags.background，影響初始數值：rich money+80 happy+10；genius gpa+18 skill+15 social-5；rural social+10 pride+5 money-5；normal 均衡。基礎值 gpa55 liver20 money10 happy60 social55 pride50 skill50)、開始新人生/續玩(有存檔才顯示)/結局圖鑑/三AI協作 按鈕。開始畫面可放 assets/endings/paper.jpg 等梗圖拼貼裝飾。
+2 遊戲畫面：頂部 stage+title 標題條、scene 場景標籤、7項數值面板(條+數字，手機可收合或小格)、對話框逐句點擊推進(打字機效果，點擊先補完該句再下一句)、角色名貼紙標籤、全部 lines 播完才顯示 choices。
+3 choices 按鈕顯示 text+sub；req.min 不符 disabled 顯示 req.label；點選套用 effects+flags、toast 顯示增減(如 GPA+5 肝+3 存款-2萬)與 choice.toast、自動存檔 localStorage(key ee-life-save-v1)。
+4 隨機事件：前往主線節點時 35% 機率插入未用過的 randoms 一個，RETURN 回原本 next；不要在 END 前插入。特殊觸發：gpa<25 且 stage 含大二且未觸發過導向 x01；liver>=92 未觸發導向 x02（節點存在才）。
+5 next==="END" 結局判定 determineEnding(state)：優先序合理且涵蓋14結局：leak->cctv；career professor 且 complain_prof->brain；career professor->professor；career phd_abroad 或 (abroad_offer 且 final push 且 skill>=65)->abroad；career taipower 或 state->taipower；career hometown->hometown；career startup->startup；career foreign->foreign；background rich 且 happy>=68->dog；gender female 且 career ic->woman；career ic 且 dcard_rant 且 pride>=62->kong；career ic 且 (gpa>=68或skill>=75)->elite；career tsmc 且 money>=120->paper；career system->system；career tsmc->paper；career ic->elite；其餘依 money/happy fallback 到 system/paper/dog 之一。寫註解。
+6 結局畫面：結局卡 img、type+title 標題條、tagline、text、verdict、7項數值總評、解鎖圖鑑 localStorage(ee-life-endings-v1)、再玩一次、看圖鑑、複製分享文案(clipboard+fallback textarea)。
+7 圖鑑畫面：grid 顯示 endings img 縮圖，未解鎖灰階 ???，已解鎖點開詳情(可用 dialog 或切換畫面)。
+8 三AI協作畫面：CSS 圖解流程（卡片+箭頭）：使用者梗圖->Muse協調->Claude劇情46節點/Codex引擎/Antigravity隨機事件18+結局14->整合QA->GitHub Pages。
+9 重新開始按鈕(confirm)、回首頁。畫面切換用 hidden class。所有按鈕手機好點(>=48px)。
+程式要完整無語法錯誤、不要引用未定義變數、escape 使用者文字用 textContent 或 escapeHtml。
+warning: Code Mode is unavailable because failed to spawn code-mode host /opt/hatch-image/bin/codex-code-mode-host: host executable was not found. Code mode will fail closed; enable `features.code_mode_host` and install `codex-code-mode-host`.
+codex
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffd84d">
+  <title>電機系人生模擬器：從大一到分紅</title>
+  <style>
+    :root {
+      --ink: #171717;
+      --paper: #fff9e9;
+      --yellow: #ffd84d;
+      --pink: #ff8fb3;
+      --blue: #8bd8f0;
+      --green: #b7e88b;
+      --orange: #ffb36b;
+      --shadow: 4px 4px 0 var(--ink);
+      font-family: system-ui, -apple-system, "Microsoft JhengHei", "PingFang TC", sans-serif;
+      color: var(--ink);
+      background: var(--paper);
+    }
+
+    * { box-sizing: border-box; }
+    [hidden], .hidden { display: none !important; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background-color: #fff6db;
+      background-image: radial-gradient(#e8d5a7 1px, transparent 1px);
+      background-size: 18px 18px;
+      line-height: 1.55;
+    }
+
+    button, input { font: inherit; }
+    button { color: inherit; }
+    button:focus-visible, input:focus-visible + span, summary:focus-visible {
+      outline: 4px solid #3159dc;
+      outline-offset: 3px;
+    }
+
+    .app {
+      width: min(100%, 820px);
+      margin: auto;
+      padding: 16px 14px calc(32px + env(safe-area-inset-bottom));
+    }
+
+    .panel, .card {
+      border: 3px solid var(--ink);
+      background: white;
+      box-shadow: var(--shadow);
+    }
+
+    .panel { padding: 18px; margin-bottom: 18px; }
+    .card { overflow: hidden; }
+
+    .title-strip {
+      margin: 0;
+      padding: 10px 14px;
+      border: 3px solid var(--ink);
+      background: var(--yellow);
+      box-shadow: var(--shadow);
+      font-weight: 900;
+      line-height: 1.25;
+    }
+
+    h1 { font-size: clamp(1.8rem, 7vw, 3.2rem); }
+    h2 { font-size: clamp(1.35rem, 5vw, 2rem); }
+    h3 { margin: 0 0 8px; }
+    p { margin: 0 0 12px; }
+    p:last-child { margin-bottom: 0; }
+
+    .eyebrow, .sticker {
+      display: inline-block;
+      padding: 4px 10px;
+      border: 2px solid var(--ink);
+      background: var(--pink);
+      font-weight: 900;
+      box-shadow: 2px 2px 0 var(--ink);
+    }
+
+    .eyebrow { transform: rotate(-2deg); margin-bottom: 12px; }
+    .subtitle { margin: 16px 0; font-weight: 700; font-size: 1.05rem; }
+
+    .hero {
+      position: relative;
+      overflow: hidden;
+      background: var(--blue);
+    }
+
+    .hero::after {
+      content: "⚡";
+      position: absolute;
+      right: 8px;
+      bottom: -35px;
+      font-size: 8rem;
+      opacity: .18;
+      transform: rotate(15deg);
+      pointer-events: none;
+    }
+
+    .hero > * { position: relative; z-index: 1; }
+
+    fieldset {
+      border: 0;
+      padding: 0;
+      margin: 0 0 18px;
+      min-width: 0;
+    }
+
+    legend { padding: 0; margin-bottom: 8px; font-weight: 900; }
+    .option-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .background-grid { grid-template-columns: repeat(2, 1fr); }
+
+    .option input {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+    }
+
+    .option span {
+      display: flex;
+      min-height: 48px;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      border: 2px solid var(--ink);
+      background: white;
+      padding: 8px 5px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .option input:checked + span {
+      background: var(--yellow);
+      box-shadow: inset 0 0 0 2px var(--ink);
+    }
+
+    .button-grid { display: grid; gap: 10px; }
+    .button-grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 48px;
+      width: 100%;
+      padding: 10px 14px;
+      border: 3px solid var(--ink);
+      border-radius: 0;
+      background: white;
+      box-shadow: 3px 3px 0 var(--ink);
+      font-weight: 900;
+      text-align: center;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .btn:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+    .btn:disabled { cursor: not-allowed; opacity: .55; box-shadow: none; }
+    .btn.primary { background: var(--yellow); }
+    .btn.pink { background: var(--pink); }
+    .btn.blue { background: var(--blue); }
+    .btn.green { background: var(--green); }
+    .btn.small { width: auto; padding: 8px 12px; }
+
+    .top-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .stage { display: block; font-size: .8rem; margin-bottom: 3px; }
+    .scene-label { margin: 16px 0 12px; background: var(--green); }
+
+    details.stats-panel { margin: 0 0 18px; }
+    details.stats-panel summary {
+      min-height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      font-weight: 900;
+      list-style: none;
+    }
+    details.stats-panel summary::-webkit-details-marker { display: none; }
+    details.stats-panel summary::after { content: "＋"; font-size: 1.3rem; }
+    details.stats-panel[open] summary::after { content: "－"; }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      padding-top: 10px;
+    }
+
+    .stat {
+      min-width: 0;
+      padding: 8px;
+      border: 2px solid var(--ink);
+      background: #fffdf5;
+    }
+
+    .stat-head { display: flex; justify-content: space-between; gap: 5px; font-size: .85rem; font-weight: 900; }
+    .stat-head span:last-child { white-space: nowrap; }
+    .bar { height: 10px; margin-top: 5px; border: 2px solid var(--ink); background: #eee; }
+    .bar-fill { height: 100%; background: var(--blue); }
+    .stat[data-key="liver"] .bar-fill { background: #ff7e78; }
+    .stat[data-key="money"] .bar-fill { background: var(--green); }
+    .stat[data-key="happy"] .bar-fill { background: var(--yellow); }
+    .stat[data-key="social"] .bar-fill { background: var(--pink); }
+    .stat[data-key="pride"] .bar-fill { background: #c6a4ff; }
+    .stat[data-key="skill"] .bar-fill { background: var(--orange); }
+    .stat-note { margin: 10px 0 0; font-size: .78rem; }
+
+    .dialogue-wrap { position: relative; margin-top: 24px; }
+    .speaker { position: absolute; top: -15px; left: 14px; z-index: 1; background: var(--pink); }
+    .dialogue {
+      display: block;
+      width: 100%;
+      min-height: 145px;
+      padding: 30px 17px 36px;
+      border: 3px solid var(--ink);
+      background: white;
+      box-shadow: var(--shadow);
+      text-align: left;
+      cursor: pointer;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .dialogue-text { font-size: 1.08rem; font-weight: 700; }
+    .dialogue-hint { display: block; margin-top: 16px; text-align: right; font-size: .8rem; font-weight: 800; }
+
+    .choices { display: grid; gap: 12px; margin-top: 20px; }
+    .choice {
+      display: block;
+      width: 100%;
+      min-height: 56px;
+      padding: 12px 14px;
+      border: 3px solid var(--ink);
+      background: #fff;
+      box-shadow: var(--shadow);
+      text-align: left;
+      cursor: pointer;
+    }
+    .choice:not(:disabled):active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--ink); }
+    .choice:disabled { background: #e6e6e6; color: #555; box-shadow: none; cursor: not-allowed; }
+    .choice-title { display: block; font-weight: 900; }
+    .choice-sub, .choice-req { display: block; margin-top: 3px; font-size: .85rem; }
+    .choice-req { color: #9b1c1c; font-weight: 800; }
+
+    .ending-image {
+      display: block;
+      width: 100%;
+      max-height: 440px;
+      object-fit: contain;
+      background: #eee4c8;
+      border-bottom: 3px solid var(--ink);
+    }
+    .ending-body { padding: 18px; }
+    .ending-type { display: inline-block; margin-bottom: 8px; background: var(--pink); }
+    .ending-title { margin: 0 -18px 16px; padding: 10px 18px; background: var(--yellow); border-block: 3px solid var(--ink); }
+    .tagline { font-weight: 900; font-size: 1.15rem; }
+    .ending-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .verdict { margin-top: 16px; padding: 12px; border: 2px solid var(--ink); background: var(--blue); font-weight: 800; white-space: pre-wrap; }
+    .section-title { margin: 24px 0 12px; font-size: 1.2rem; }
+    .ending-actions { margin-top: 20px; }
+
+    .gallery-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
+    .gallery-item {
+      display: block;
+      width: 100%;
+      min-height: 48px;
+      padding: 0;
+      border: 3px solid var(--ink);
+      background: white;
+      box-shadow: 3px 3px 0 var(--ink);
+      overflow: hidden;
+      text-align: left;
+      cursor: pointer;
+    }
+    .gallery-item:disabled { cursor: default; }
+    .gallery-item img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #ddd; }
+    .gallery-item.locked img { filter: grayscale(1) brightness(.65); }
+    .gallery-name { display: block; padding: 8px; font-weight: 900; overflow-wrap: anywhere; }
+    .gallery-count { margin-top: 16px; font-weight: 800; }
+
+    dialog {
+      width: min(92vw, 600px);
+      max-height: 85vh;
+      border: 3px solid var(--ink);
+      padding: 0;
+      box-shadow: 6px 6px 0 var(--ink);
+    }
+    dialog::backdrop { background: rgba(0, 0, 0, .65); }
+    .dialog-close { margin-top: 18px; }
+
+    .flow { display: grid; gap: 8px; margin-top: 20px; }
+    .flow-card { padding: 14px; border: 3px solid var(--ink); background: white; text-align: center; font-weight: 900; box-shadow: 3px 3px 0 var(--ink); }
+    .flow-card:nth-child(4n + 1) { background: var(--yellow); }
+    .flow-card:nth-child(4n + 3) { background: var(--blue); }
+    .flow-arrow { text-align: center; font-size: 1.7rem; font-weight: 900; line-height: 1; }
+    .flow-branches { display: grid; gap: 10px; }
+    .flow-branches .flow-card:nth-child(1) { background: var(--pink); }
+    .flow-branches .flow-card:nth-child(2) { background: var(--green); }
+    .flow-branches .flow-card:nth-child(3) { background: var(--orange); }
+    .flow-card small { display: block; font-weight: 700; }
+
+    .notice { margin-top: 14px; padding: 12px; border: 2px solid var(--ink); background: #fff0be; font-weight: 700; }
+    .toast {
+      position: fixed;
+      z-index: 20;
+      left: 50%;
+      bottom: max(18px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      width: max-content;
+      max-width: calc(100vw - 28px);
+      padding: 12px 16px;
+      border: 3px solid var(--ink);
+      background: var(--yellow);
+      box-shadow: var(--shadow);
+      font-weight: 900;
+      white-space: pre-line;
+      overflow-wrap: anywhere;
+      pointer-events: none;
+    }
+
+    @media (min-width: 600px) {
+      .app { padding: 28px 20px 48px; }
+      .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .gallery-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .flow-branches { grid-template-columns: repeat(3, 1fr); }
+      .button-grid.home-buttons { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <section id="home-screen" aria-labelledby="home-title">
+      <div class="panel hero">
+        <span class="eyebrow">人生選擇題開考！</span>
+        <h1 id="home-title" class="title-strip">電機系人生模擬器：從大一到分紅</h1>
+        <p class="subtitle">從期中考、爆肝實驗室到職涯岔路，你的電機人生由你選！</p>
+      </div>
+
+      <div class="panel">
+        <fieldset>
+          <legend>選擇性別</legend>
+          <div class="option-grid">
+            <label class="option"><input type="radio" name="gender" value="male" checked><span>男</span></label>
+            <label class="option"><input type="radio" name="gender" value="female"><span>女</span></label>
+            <label class="option"><input type="radio" name="gender" value="na"><span>不說</span></label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>選擇背景</legend>
+          <div class="option-grid background-grid">
+            <label class="option"><input type="radio" name="background" value="normal" checked><span>一般家庭</span></label>
+            <label class="option"><input type="radio" name="background" value="rich"><span>家裡有礦</span></label>
+            <label class="option"><input type="radio" name="background" value="rural"><span>鄉下小孩</span></label>
+            <label class="option"><input type="radio" name="background" value="genius"><span>學霸</span></label>
+          </div>
+        </fieldset>
+
+        <div class="button-grid home-buttons">
+          <button id="start-button" class="btn primary" type="button">開始新人生</button>
+          <button id="continue-button" class="btn green hidden" type="button">續玩</button>
+          <button id="home-gallery-button" class="btn pink" type="button">結局圖鑑</button>
+          <button id="collaboration-button" class="btn blue" type="button">三 AI 協作</button>
+        </div>
+        <p id="data-notice" class="notice hidden" role="status"></p>
+      </div>
+    </section>
+
+    <section id="game-screen" class="hidden" aria-labelledby="game-title">
+      <div class="top-actions">
+        <button class="btn small restart-button" type="button">重新開始</button>
+        <button class="btn small home-button" type="button">回首頁</button>
+      </div>
+      <h2 id="game-title" class="title-strip"><span id="game-stage" class="stage"></span><span id="game-node-title"></span></h2>
+      <span id="game-scene" class="sticker scene-label"></span>
+
+      <details class="panel stats-panel" open>
+        <summary>人生數值 <span class="sr-only"></span></summary>
+        <div id="game-stats" class="stats"></div>
+        <p class="stat-note">肝越高越糟；存款單位為萬，可為負數。</p>
+      </details>
+
+      <div id="dialogue-wrap" class="dialogue-wrap">
+        <span id="speaker" class="sticker speaker"></span>
+        <button id="dialogue-button" class="dialogue" type="button" aria-label="推進對話">
+          <span id="dialogue-text" class="dialogue-text"></span>
+          <span id="dialogue-hint" class="dialogue-hint">點一下繼續 ▶</span>
+        </button>
+      </div>
+      <div id="choices" class="choices hidden" aria-label="選擇行動"></div>
+      <p id="game-error" class="notice hidden" role="alert"></p>
+    </section>
+
+    <section id="ending-screen" class="hidden" aria-labelledby="ending-heading">
+      <div class="top-actions">
+        <button class="btn small home-button" type="button">回首頁</button>
+      </div>
+      <div id="ending-card" class="card"></div>
+      <h3 class="section-title">人生數值總評</h3>
+      <div id="ending-stats" class="stats"></div>
+      <p class="stat-note">肝越高越糟；存款單位為萬。</p>
+      <div class="button-grid ending-actions">
+        <button id="replay-button" class="btn primary" type="button">再玩一次</button>
+        <button id="ending-gallery-button" class="btn pink" type="button">看圖鑑</button>
+        <button id="share-button" class="btn blue" type="button">複製分享文案</button>
+      </div>
+    </section>
+
+    <section id="gallery-screen" class="hidden" aria-labelledby="gallery-heading">
+      <div class="top-actions">
+        <button id="gallery-back-button" class="btn small" type="button">返回</button>
+        <button class="btn small home-button" type="button">回首頁</button>
+      </div>
+      <h2 id="gallery-heading" class="title-strip">結局圖鑑</h2>
+      <p id="gallery-count" class="gallery-count"></p>
+      <div id="gallery-grid" class="gallery-grid"></div>
+    </section>
+
+    <section id="collaboration-screen" class="hidden" aria-labelledby="collaboration-heading">
+      <div class="top-actions">
+        <button class="btn small home-button" type="button">回首頁</button>
+      </div>
+      <h2 id="collaboration-heading" class="title-strip">三 AI 協作</h2>
+      <div class="flow" aria-label="三 AI 協作流程">
+        <div class="flow-card">使用者梗圖</div>
+        <div class="flow-arrow" aria-hidden="true">↓</div>
+        <div class="flow-card">Muse 協調</div>
+        <div class="flow-arrow" aria-hidden="true">↓</div>
+        <div class="flow-branches">
+          <div class="flow-card">Claude<small>劇情 46 節點</small></div>
+          <div class="flow-card">Codex<small>遊戲引擎</small></div>
+          <div class="flow-card">Antigravity<small>隨機事件 18＋結局 14</small></div>
+        </div>
+        <div class="flow-arrow" aria-hidden="true">↓</div>
+        <div class="flow-card">整合 QA</div>
+        <div class="flow-arrow" aria-hidden="true">↓</div>
+        <div class="flow-card">GitHub Pages</div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="ending-dialog" aria-label="結局詳情">
+    <div id="dialog-content"></div>
+  </dialog>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="data.js"></script>
+  <script>
+    (() => {
+      "use strict";
+
+      const SAVE_KEY = "ee-life-save-v1";
+      const ENDINGS_KEY = "ee-life-endings-v1";
+      const STAT_KEYS = ["gpa", "liver", "money", "happy", "social", "pride", "skill"];
+      const STAT_LABELS = {
+        gpa: "GPA",
+        liver: "肝",
+        money: "存款",
+        happy: "快樂",
+        social: "社交",
+        pride: "自尊",
+        skill: "技能"
+      };
+      const BASE_STATS = { gpa: 55, liver: 20, money: 10, happy: 60, social: 55, pride: 50, skill: 50 };
+      const data = window.GAME_DATA && typeof window.GAME_DATA === "object" ? window.GAME_DATA : {};
+      const nodes = Array.isArray(data.nodes) ? data.nodes : [];
+      const randoms = Array.isArray(data.randoms) ? data.randoms : [];
+      const endings = Array.isArray(data.endings) ? data.endings : [];
+      const nodeMap = new Map(nodes.filter(item => item && item.id != null).map(item => [String(item.id), item]));
+      const randomMap = new Map(randoms.filter(item => item && item.id != null).map(item => [String(item.id), item]));
+      const endingMap = new Map(endings.filter(item => item && item.id != null).map(item => [String(item.id), item]));
+      const screens = {
+        home: document.getElementById("home-screen"),
+        game: document.getElementById("game-screen"),
+        ending: document.getElementById("ending-screen"),
+        gallery: document.getElementById("gallery-screen"),
+        collaboration: document.getElementById("collaboration-screen")
+      };
+
+      let state = null;
+      let currentScreen = "home";
+      let galleryReturn = "home";
+      let currentEnding = null;
+      let lineIndex = 0;
+      let displayedChars = 0;
+      let typingTimer = null;
+      let toastTimer = null;
+
+      function safeText(value, fallback = "") {
+        return value == null ? fallback : String(value);
+      }
+
+      function readStorage(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          return raw === null ? fallback : JSON.parse(raw);
+        } catch (error) {
+          return fallback;
+        }
+      }
+
+      function writeStorage(key, value) {
+        try {
+          localStorage.setItem(key, JSON.stringify(value));
+          return true;
+        } catch (error) {
+          return false;
+        }
+      }
+
+      function removeStorage(key) {
+        try { localStorage.removeItem(key); } catch (error) { /* 私密瀏覽或儲存空間不可用 */ }
+      }
+
+      function clamp(value) {
+        return Math.max(0, Math.min(100, value));
+      }
+
+      function finiteNumber(value, fallback = 0) {
+        const number = Number(value);
+        return Number.isFinite(number) ? number : fallback;
+      }
+
+      function normalizedStats(source) {
+        const result = {};
+        for (const key of STAT_KEYS) {
+          const value = finiteNumber(source && source[key], BASE_STATS[key]);
+          result[key] = key === "money" ? value : clamp(value);
+        }
+        return result;
+      }
+
+      function formatNumber(value) {
+        return Number.isInteger(value) ? String(value) : String(Math.round(value * 100) / 100);
+      }
+
+      function showScreen(name) {
+        stopTyping();
+        for (const [key, element] of Object.entries(screens)) {
+          element.classList.toggle("hidden", key !== name);
+        }
+        currentScreen = name;
+        window.scrollTo(0, 0);
+      }
+
+      function showToast(message) {
+        const element = document.getElementById("toast");
+        clearTimeout(toastTimer);
+        element.textContent = message;
+        element.classList.remove("hidden");
+        toastTimer = setTimeout(() => element.classList.add("hidden"), 3200);
+      }
+
+      function makeElement(tag, className, text) {
+        const element = document.createElement(tag);
+        if (className) element.className = className;
+        if (text != null) element.textContent = safeText(text);
+        return element;
+      }
+
+      function renderStats(container, stats) {
+        container.replaceChildren();
+        for (const key of STAT_KEYS) {
+          const value = finiteNumber(stats[key]);
+          const item = makeElement("div", "stat");
+          item.dataset.key = key;
+          const head = makeElement("div", "stat-head");
+          head.append(makeElement("span", "", STAT_LABELS[key]));
+          head.append(makeElement("span", "", formatNumber(value) + (key === "money" ? " 萬" : " / 100")));
+          const bar = makeElement("div", "bar");
+          bar.setAttribute("aria-hidden", "true");
+          const fill = makeElement("div", "bar-fill");
+          fill.style.width = clamp(value) + "%";
+          bar.append(fill);
+          item.append(head, bar);
+          container.append(item);
+        }
+      }
+
+      function saveGame() {
+        if (state && !writeStorage(SAVE_KEY, state)) {
+          showToast("無法儲存進度，請檢查瀏覽器儲存設定。");
+        }
+        updateContinueButton();
+      }
+
+      function validSave(saved) {
+        if (!saved || typeof saved !== "object" || !saved.stats || !saved.flags) return false;
+        if (saved.finished) return endingMap.has(String(saved.endingId));
+        if (saved.currentKind === "random") {
+          return randomMap.has(String(saved.currentId)) && typeof saved.returnTo === "string";
+        }
+        return nodeMap.has(String(saved.currentId));
+      }
+
+      function updateContinueButton() {
+        const saved = readStorage(SAVE_KEY, null);
+        document.getElementById("continue-button").classList.toggle("hidden", !validSave(saved));
+      }
+
+      function newGame() {
+        if (!nodes.length || !nodeMap.size) {
+          showToast("找不到劇情資料，請確認 data.js 已正確載入。");
+          return;
+        }
+        const gender = document.querySelector('input[name="gender"]:checked').value;
+        const background = document.querySelector('input[name="background"]:checked').value;
+        const stats = { ...BASE_STATS };
+        if (background === "rich") { stats.money += 80; stats.happy += 10; }
+        if (background === "genius") { stats.gpa += 18; stats.skill += 15; stats.social -= 5; }
+        if (background === "rural") { stats.social += 10; stats.pride += 5; stats.money -= 5; }
+        const firstNode = nodes.find(item => item && item.id != null);
+        state = {
+          stats: normalizedStats(stats),
+          flags: { gender, background },
+          currentId: String(firstNode.id),
+          currentKind: "node",
+          returnTo: null,
+          usedRandoms: [],
+          triggeredSpecials: [],
+          finished: false,
+          endingId: null
+        };
+        saveGame();
+        showNode();
+      }
+
+      function restoreGame() {
+        const saved = readStorage(SAVE_KEY, null);
+        if (!validSave(saved)) {
+          updateContinueButton();
+          showToast("找不到可用的存檔。");
+          return;
+        }
+        state = {
+          ...saved,
+          stats: normalizedStats(saved.stats),
+          flags: { ...saved.flags },
+          usedRandoms: Array.isArray(saved.usedRandoms) ? saved.usedRandoms.map(String) : [],
+          triggeredSpecials: Array.isArray(saved.triggeredSpecials) ? saved.triggeredSpecials.map(String) : []
+        };
+        if (state.finished) showEnding(state.endingId);
+        else showNode();
+      }
+
+      function currentNode() {
+        if (!state) return null;
+        return state.currentKind === "random"
+          ? randomMap.get(String(state.currentId))
+          : nodeMap.get(String(state.currentId));
+      }
+
+      function stopTyping() {
+        if (typingTimer !== null) {
+          clearInterval(typingTimer);
+          typingTimer = null;
+        }
+      }
+
+      function showNode() {
+        const node = currentNode();
+        if (!node) {
+          showScreen("game");
+          document.getElementById("game-error").textContent = "找不到目前的劇情節點，請回首頁重新開始。";
+          document.getElementById("game-error").classList.remove("hidden");
+          document.getElementById("dialogue-wrap").classList.add("hidden");
+          document.getElementById("choices").classList.add("hidden");
+          return;
+        }
+        showScreen("game");
+        document.getElementById("game-error").classList.add("hidden");
+        document.getElementById("game-stage").textContent = safeText(node.stage, "人生進行中");
+        document.getElementById("game-node-title").textContent = safeText(node.title, "人生選擇");
+        document.getElementById("game-scene").textContent = safeText(node.scene, "場景");
+        renderStats(document.getElementById("game-stats"), state.stats);
+        document.getElementById("choices").classList.add("hidden");
+        lineIndex = 0;
+        const lines = Array.isArray(node.lines) ? node.lines : [];
+        if (lines.length) {
+          document.getElementById("dialogue-wrap").classList.remove("hidden");
+          startLine();
+        } else {
+          document.getElementById("dialogue-wrap").classList.add("hidden");
+          renderChoices();
+        }
+      }
+
+      function startLine() {
+        stopTyping();
+        const node = currentNode();
+        const lines = node && Array.isArray(node.lines) ? node.lines : [];
+        const line = lines[lineIndex] || {};
+        const text = safeText(line.text);
+        const characters = Array.from(text);
+        const textElement = document.getElementById("dialogue-text");
+        document.getElementById("speaker").textContent = safeText(line.who, "旁白");
+        document.getElementById("dialogue-hint").textContent = "點一下補完 ▶";
+        textElement.textContent = "";
+        displayedChars = 0;
+        if (!characters.length || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          displayedChars = characters.length;
+          textElement.textContent = text;
+          document.getElementById("dialogue-hint").textContent = "點一下繼續 ▶";
+          return;
+        }
+        typingTimer = setInterval(() => {
+          displayedChars++;
+          textElement.textContent = characters.slice(0, displayedChars).join("");
+          if (displayedChars >= characters.length) {
+            stopTyping();
+            document.getElementById("dialogue-hint").textContent = "點一下繼續 ▶";
+          }
+        }, 25);
+      }
+
+      function advanceDialogue() {
+        const node = currentNode();
+        const lines = node && Array.isArray(node.lines) ? node.lines : [];
+        const line = lines[lineIndex];
+        if (!line) return;
+        const characters = Array.from(safeText(line.text));
+        if (displayedChars < characters.length) {
+          stopTyping();
+          displayedChars = characters.length;
+          document.getElementById("dialogue-text").textContent = characters.join("");
+          document.getElementById("dialogue-hint").textContent = "點一下繼續 ▶";
+          return;
+        }
+        lineIndex++;
+        if (lineIndex < lines.length) {
+          startLine();
+        } else {
+          document.getElementById("dialogue-wrap").classList.add("hidden");
+          renderChoices();
+        }
+      }
+
+      function requirementsMet(choice) {
+        const minimums = choice && choice.req && choice.req.min;
+        if (!minimums || typeof minimums !== "object") return true;
+        return Object.entries(minimums).every(([key, value]) => {
+          return Object.prototype.hasOwnProperty.call(state.stats, key) &&
+            state.stats[key] >= finiteNumber(value, Infinity);
+        });
+      }
+
+      function renderChoices() {
+        const node = currentNode();
+        const choices = node && Array.isArray(node.choices) ? node.choices : [];
+        const container = document.getElementById("choices");
+        container.replaceChildren();
+        container.classList.remove("hidden");
+        if (!choices.length) {
+          const message = makeElement("p", "notice", "這個節點沒有可選的行動。請回首頁重新開始，或檢查劇情資料。");
+          container.append(message);
+          return;
+        }
+        choices.forEach(choice => {
+          const item = choice && typeof choice === "object" ? choice : {};
+          const button = makeElement("button", "choice");
+          button.type = "button";
+          button.append(makeElement("span", "choice-title", safeText(item.text, "選擇")));
+          if (item.sub != null && item.sub !== "") button.append(makeElement("span", "choice-sub", item.sub));
+          const available = requirementsMet(item);
+          button.disabled = !available;
+          if (!available) {
+            const label = item.req && item.req.label ? item.req.label : "條件尚未達成";
+            button.append(makeElement("span", "choice-req", label));
+          }
+          button.addEventListener("click", () => choose(item));
+          container.append(button);
+        });
+      }
+
+      function choose(choice) {
+        if (!state || !requirementsMet(choice)) return;
+        const changes = [];
+        const effects = choice.effects && typeof choice.effects === "object" ? choice.effects : {};
+        for (const key of STAT_KEYS) {
+          if (!Object.prototype.hasOwnProperty.call(effects, key)) continue;
+          const delta = finiteNumber(effects[key], 0);
+          const before = state.stats[key];
+          const nextValue = before + delta;
+          state.stats[key] = key === "money" ? nextValue : clamp(nextValue);
+          const actual = state.stats[key] - before;
+          if (actual !== 0) {
+            changes.push(STAT_LABELS[key] + (actual > 0 ? "+" : "") + formatNumber(actual) + (key === "money" ? "萬" : ""));
+          }
+        }
+        if (choice.flags && typeof choice.flags === "object" && !Array.isArray(choice.flags)) {
+          Object.assign(state.flags, choice.flags);
+        }
+        const messages = [];
+        if (changes.length) messages.push(changes.join("　"));
+        if (choice.toast != null && choice.toast !== "") messages.push(safeText(choice.toast));
+        if (messages.length) showToast(messages.join("\n"));
+        const next = choice.next == null ? "" : String(choice.next);
+        if (!next) {
+          saveGame();
+          showToast("此選項缺少下一個節點，請檢查劇情資料。");
+          return;
+        }
+        navigate(next);
+      }
+
+      function navigate(next) {
+        if (next === "END") {
+          finishGame();
+          return;
+        }
+        if (next === "RETURN") {
+          if (state.currentKind !== "random" || !state.returnTo) {
+            showToast("找不到隨機事件的返回節點。");
+            saveGame();
+            return;
+          }
+          const destination = state.returnTo;
+          state.returnTo = null;
+          enterMainNode(destination, true);
+          return;
+        }
+        if (!nodeMap.has(next)) {
+          showToast("找不到劇情節點：" + next);
+          saveGame();
+          return;
+        }
+        enterMainNode(next, false);
+      }
+
+      function enterMainNode(destination, returningFromRandom) {
+        const target = nodeMap.get(String(destination));
+        if (!target) {
+          showToast("找不到劇情節點：" + destination);
+          saveGame();
+          return;
+        }
+
+        // 特殊事件優先於一般隨機事件，每種事件只觸發一次。
+        let special = null;
+        if (state.stats.gpa < 25 && safeText(target.stage).includes("大二") &&
+            !state.triggeredSpecials.includes("x01") && nodeMap.has("x01")) {
+          special = "x01";
+        } else if (state.stats.liver >= 92 &&
+                   !state.triggeredSpecials.includes("x02") && nodeMap.has("x02")) {
+          special = "x02";
+        }
+        if (special) {
+          state.triggeredSpecials.push(special);
+          state.currentKind = "node";
+          state.currentId = special;
+          state.returnTo = null;
+          saveGame();
+          showNode();
+          return;
+        }
+
+        if (!returningFromRandom) {
+          const available = randoms.filter(item => item && item.id != null && !state.usedRandoms.includes(String(item.id)));
+          if (available.length && Math.random() < 0.35) {
+            const event = available[Math.floor(Math.random() * available.length)];
+            state.usedRandoms.push(String(event.id));
+            state.currentKind = "random";
+            state.currentId = String(event.id);
+            state.returnTo = String(destination);
+            saveGame();
+            showNode();
+            return;
+          }
+        }
+        state.currentKind = "node";
+        state.currentId = String(destination);
+        state.returnTo = null;
+        saveGame();
+        showNode();
+      }
+
+      function flagOn(value) {
+        return value !== false && value !== null && value !== undefined && value !== "" && value !== 0;
+      }
+
+      // 優先處理特殊事件與明確職涯，再依背景、性別及數值細分；
+      // 最後用存款與快樂值保證每次都能落到 system、paper 或 dog。
+      function determineEnding(gameState) {
+        const f = gameState.flags || {};
+        const s = gameState.stats || {};
+        const career = safeText(f.career).toLowerCase();
+        const finalPush = f.final === "push" || f.final_choice === "push" ||
+          f.final_decision === "push" || f.final_push === "push" || f.final_push === true ||
+          f.finalPush === true || f.push === true || f.push === "push";
+        if (flagOn(f.leak)) return "cctv";
+        if (career === "professor" && flagOn(f.complain_prof)) return "brain";
+        if (career === "professor") return "professor";
+        if (career === "phd_abroad" || (flagOn(f.abroad_offer) && finalPush && s.skill >= 65)) return "abroad";
+        if (career === "taipower" || career === "state") return "taipower";
+        if (career === "hometown") return "hometown";
+        if (career === "startup") return "startup";
+        if (career === "foreign") return "foreign";
+        if (f.background === "rich" && s.happy >= 68) return "dog";
+        if (f.gender === "female" && career === "ic") return "woman";
+        if (career === "ic" && flagOn(f.dcard_rant) && s.pride >= 62) return "kong";
+        if (career === "ic" && (s.gpa >= 68 || s.skill >= 75)) return "elite";
+        if (career === "tsmc" && s.money >= 120) return "paper";
+        if (career === "system") return "system";
+        if (career === "tsmc") return "paper";
+        if (career === "ic") return "elite";
+        if (s.money >= 120) return "paper";
+        if (s.happy >= 68) return "dog";
+        return "system";
+      }
+
+      function finishGame() {
+        const endingId = determineEnding(state);
+        if (!endingMap.has(endingId)) {
+          saveGame();
+          showToast("找不到結局資料：" + endingId + "，請檢查 data.js。");
+          return;
+        }
+        state.finished = true;
+        state.endingId = endingId;
+        const unlocked = getUnlocked();
+        if (!unlocked.includes(endingId)) {
+          unlocked.push(endingId);
+          if (!writeStorage(ENDINGS_KEY, unlocked)) showToast("無法儲存圖鑑進度。");
+        }
+        saveGame();
+        showEnding(endingId);
+      }
+
+      function getUnlocked() {
+        const value = readStorage(ENDINGS_KEY, []);
+        return Array.isArray(value) ? value.map(String) : [];
+      }
+
+      function makeEndingCard(ending, includeClose) {
+        const wrapper = document.createDocumentFragment();
+        if (ending.img) {
+          const img = document.createElement("img");
+          img.className = "ending-image";
+          img.src = safeText(ending.img);
+          img.alt = safeText(ending.title, "結局插圖");
+          img.addEventListener("error", () => { img.hidden = true; });
+          wrapper.append(img);
+        }
+        const body = makeElement("div", "ending-body");
+        body.append(makeElement("span", "sticker ending-type", safeText(ending.type, "人生結局")));
+        const title = makeElement("h2", "ending-title", safeText(ending.title, "未命名結局"));
+        if (!includeClose) title.id = "ending-heading";
+        body.append(title);
+        if (ending.tagline) body.append(makeElement("p", "tagline", ending.tagline));
+        if (ending.text) body.append(makeElement("p", "ending-text", ending.text));
+        if (ending.verdict) body.append(makeElement("div", "verdict", ending.verdict));
+        if (includeClose) {
+          const close = makeElement("button", "btn dialog-close", "關閉");
+          close.type = "button";
+          close.addEventListener("click", () => document.getElementById("ending-dialog").close());
+          body.append(close);
+        }
+        wrapper.append(body);
+        return wrapper;
+      }
+
+      function showEnding(id) {
+        const ending = endingMap.get(String(id));
+        if (!ending || !state) {
+          showToast("找不到結局資料。");
+          return;
+        }
+        currentEnding = ending;
+        document.getElementById("ending-card").replaceChildren(makeEndingCard(ending, false));
+        renderStats(document.getElementById("ending-stats"), state.stats);
+        showScreen("ending");
+      }
+
+      function showGallery(from) {
+        galleryReturn = from || "home";
+        const unlocked = getUnlocked();
+        const grid = document.getElementById("gallery-grid");
+        grid.replaceChildren();
+        const knownCount = endings.filter(ending => ending && ending.id != null && unlocked.includes(String(ending.id))).length;
+        document.getElementById("gallery-count").textContent = "已解鎖 " + knownCount + " / " + endings.length;
+        if (!endings.length) {
+          grid.append(makeElement("p", "notice", "目前沒有結局資料，請確認 data.js 已正確載入。"));
+        }
+        endings.forEach(ending => {
+          if (!ending || ending.id == null) return;
+          const isUnlocked = unlocked.includes(String(ending.id));
+          const button = makeElement("button", "gallery-item" + (isUnlocked ? "" : " locked"));
+          button.type = "button";
+          button.disabled = !isUnlocked;
+          if (ending.img) {
+            const img = document.createElement("img");
+            img.src = safeText(ending.img);
+            img.alt = isUnlocked ? safeText(ending.title, "結局縮圖") : "未解鎖結局";
+            img.loading = "lazy";
+            img.addEventListener("error", () => { img.hidden = true; });
+            button.append(img);
+          }
+          button.append(makeElement("span", "gallery-name", isUnlocked ? safeText(ending.title, "未命名結局") : "???"));
+          if (isUnlocked) button.addEventListener("click", () => openEndingDialog(ending));
+          grid.append(button);
+        });
+        showScreen("gallery");
+      }
+
+      function openEndingDialog(ending) {
+        const dialog = document.getElementById("ending-dialog");
+        document.getElementById("dialog-content").replaceChildren(makeEndingCard(ending, true));
+        if (typeof dialog.showModal === "function") dialog.showModal();
+        else {
+          dialog.setAttribute("open", "");
+          const close = dialog.querySelector(".dialog-close");
+          close.addEventListener("click", () => dialog.removeAttribute("open"), { once: true });
+        }
+      }
+
+      function goHome() {
+        showScreen("home");
+        updateContinueButton();
+      }
+
+      function restart() {
+        if (!window.confirm("確定要重新開始嗎？目前的人生進度會被覆蓋。")) return;
+        removeStorage(SAVE_KEY);
+        state = null;
+        goHome();
+      }
+
+      async function copyShare() {
+        if (!state || !currentEnding) return;
+        const lines = [
+          "我在《電機系人生模擬器：從大一到分紅》解鎖了「" + safeText(currentEnding.title) + "」！",
+          safeText(currentEnding.tagline),
+          STAT_KEYS.map(key => STAT_LABELS[key] + " " + formatNumber(state.stats[key]) + (key === "money" ? "萬" : "")).join("／")
+        ].filter(Boolean);
+        const text = lines.join("\n");
+        try {
+          if (!navigator.clipboard || !window.isSecureContext) throw new Error("clipboard unavailable");
+          await navigator.clipboard.writeText(text);
+          showToast("分享文案已複製！");
+        } catch (error) {
+          const textarea = document.createElement("textarea");
+          textarea.value = text;
+          textarea.setAttribute("readonly", "");
+          textarea.style.position = "fixed";
+          textarea.style.left = "-9999px";
+          document.body.append(textarea);
+          textarea.select();
+          let copied = false;
+          try { copied = document.execCommand("copy"); } catch (copyError) { copied = false; }
+          textarea.remove();
+          if (copied) showToast("分享文案已複製！");
+          else {
+            const manual = document.createElement("textarea");
+            manual.value = text;
+            manual.setAttribute("aria-label", "分享文案，請手動複製");
+            manual.style.width = "100%";
+            manual.style.minHeight = "120px";
+            const dialog = document.getElementById("ending-dialog");
+            const content = document.getElementById("dialog-content");
+            const body = makeElement("div", "ending-body");
+            body.append(makeElement("p", "tagline", "請選取並複製分享文案"));
+            body.append(manual);
+            const close = makeElement("button", "btn dialog-close", "關閉");
+            close.type = "button";
+            close.addEventListener("click", () => {
+              if (typeof dialog.close === "function") dialog.close();
+              else dialog.removeAttribute("open");
+            });
+            body.append(close);
+            content.replaceChildren(body);
+            if (typeof dialog.showModal === "function") dialog.showModal();
+            else dialog.setAttribute("open", "");
+            manual.focus();
+            manual.select();
+          }
+        }
+      }
+
+      document.getElementById("start-button").addEventListener("click", () => {
+        if (validSave(readStorage(SAVE_KEY, null)) &&
+            !window.confirm("開始新人生會覆蓋目前存檔，確定繼續嗎？")) return;
+        newGame();
+      });
+      document.getElementById("continue-button").addEventListener("click", restoreGame);
+      document.getElementById("home-gallery-button").addEventListener("click", () => showGallery("home"));
+      document.getElementById("ending-gallery-button").addEventListener("click", () => showGallery("ending"));
+      document.getElementById("collaboration-button").addEventListener("click", () => showScreen("collaboration"));
+      document.getElementById("gallery-back-button").addEventListener("click", () => {
+        if (galleryReturn === "ending" && currentEnding && state) showEnding(currentEnding.id);
+        else goHome();
+      });
+      document.getElementById("dialogue-button").addEventListener("click", advanceDialogue);
+      document.getElementById("replay-button").addEventListener("click", restart);
+      document.getElementById("share-button").addEventListener("click", copyShare);
+      document.querySelectorAll(".home-button").forEach(button => button.addEventListener("click", goHome));
+      document.querySelectorAll(".restart-button").forEach(button => button.addEventListener("click", restart));
+
+      if (!nodes.length || !endings.length) {
+        const notice = document.getElementById("data-notice");
+        notice.textContent = "請確認同目錄的 data.js 已提供 GAME_DATA 劇情與結局資料。";
+        notice.classList.remove("hidden");
+      }
+      updateContinueButton();
+    })();
+  </script>
+</body>
+</html>
+tokens used
+16,187
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffd84d">
+  <title>電機系人生模擬器：從大一到分紅</title>
+  <style>
+    :root {
+      --ink: #171717;
+      --paper: #fff9e9;
+      --yellow: #ffd84d;
+      --pink: #ff8fb3;
+      --blue: #8bd8f0;
+      --green: #b7e88b;
+      --orange: #ffb36b;
+      --shadow: 4px 4px 0 var(--ink);
+      font-family: system-ui, -apple-system, "Microsoft JhengHei", "PingFang TC", sans-serif;
+      color: var(--ink);
+      background: var(--paper);
+    }
+
+    * { box-sizing: border-box; }
+    [hidden], .hidden { display: none !important; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background-color: #fff6db;
+      background-image: radial-gradient(#e8d5a7 1px, transparent 1px);
+      background-size: 18px 18px;
+      line-height: 1.55;
+    }
+
+    button, input { font: inherit; }
+    button { color: inherit; }
+    button:focus-visible, input:focus-visible + span, summary:focus-visible {
+      outline: 4px solid #3159dc;
+      outline-offset: 3px;
+    }
+
+    .app {
+      width: min(100%, 820px);
+      margin: auto;
+      padding: 16px 14px calc(32px + env(safe-area-inset-bottom));
+    }
+
+    .panel, .card {
+      border: 3px solid var(--ink);
+      background: white;
+      box-shadow: var(--shadow);
+    }
+
+    .panel { padding: 18px; margin-bottom: 18px; }
+    .card { overflow: hidden; }
+
+    .title-strip {
+      margin: 0;
+      padding: 10px 14px;
+      border: 3px solid var(--ink);
+      background: var(--yellow);
+      box-shadow: var(--shadow);
+      font-weight: 900;
+      line-height: 1.25;
+    }
+
+    h1 { font-size: clamp(1.8rem, 7vw, 3.2rem); }
+    h2 { font-size: clamp(1.35rem, 5vw, 2rem); }
+    h3 { margin: 0 0 8px; }
+    p { margin: 0 0 12px; }
+    p:last-child { margin-bottom: 0; }
+
+    .eyebrow, .sticker {
+      display: inline-block;
+      padding: 4px 10px;
+      border: 2px solid var(--ink);
+      background: var(--pink);
+      font-weight: 900;
+      box-shadow: 2px 2px 0 var(--ink);
+    }
+
+    .eyebrow { transform: rotate(-2deg); margin-bottom: 12px; }
+    .subtitle { margin: 16px 0; font-weight: 700; font-size: 1.05rem; }
+
+    .hero {
+      position: relative;
+      overflow: hidden;
+      background: var(--blue);
+    }
+
+    .hero::after {
+      content: "⚡";
+      position: absolute;
+      right: 8px;
+      bottom: -35px;
+      font-size: 8rem;
+      opacity: .18;
+      transform: rotate(15deg);
+      pointer-events: none;
+    }
+
+    .hero > * { position: relative; z-index: 1; }
+
+    fieldset {
+      border: 0;
+      padding: 0;
+      margin: 0 0 18px;
+      min-width: 0;
+    }
+
+    legend { padding: 0; margin-bottom: 8px; font-weight: 900; }
+    .option-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .background-grid { grid-template-columns: repeat(2, 1fr); }
+
+    .option input {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+    }
+
+    .option span {
+      display: flex;
+      min-height: 48px;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      border: 2px solid var(--ink);
+      background: white;
+      padding: 8px 5px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .option input:checked + span {
+      background: var(--yellow);
+      box-shadow: inset 0 0 0 2px var(--ink);
+    }
+
+    .button-grid { display: grid; gap: 10px; }
+    .button-grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 48px;
+      width: 100%;
+      padding: 10px 14px;
+      border: 3px solid var(--ink);
+      border-radius: 0;
+      background: white;
+      box-shadow: 3px 3px 0 var(--ink);
+      font-weight: 900;
+      text-align: center;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .btn:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+    .btn:disabled { cursor: not-allowed; opacity: .55; box-shadow: none; }
+    .btn.primary { background: var(--yellow); }
+    .btn.pink { background: var(--pink); }
+    .btn.blue { background: var(--blue); }
+    .btn.green { background: var(--green); }
+    .btn.small { width: auto; padding: 8px 12px; }
+
+    .top-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .stage { display: block; font-size: .8rem; margin-bottom: 3px; }
+    .scene-label { margin: 16px 0 12px; background: var(--green); }
+
+    details.stats-panel { margin: 0 0 18px; }
+    details.stats-panel summary {
+      min-height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      font-weight: 900;
+      list-style: none;
+    }
+    details.stats-panel summary::-webkit-details-marker { display: none; }
+    details.stats-panel summary::after { content: "＋"; font-size: 1.3rem; }
+    details.stats-panel[open] summary::after { content: "－"; }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      padding-top: 10px;
+    }
+
+    .stat {
+      min-width: 0;
+      padding: 8px;
+      border: 2px solid var(--ink);
+      background: #fffdf5;
+    }
+
+    .stat-head { display: flex; justify-content: space-between; gap: 5px; font-size: .85rem; font-weight: 900; }
+    .stat-head span:last-child { white-space: nowrap; }
+    .bar { height: 10px; margin-top: 5px; border: 2px solid var(--ink); background: #eee; }
+    .bar-fill { height: 100%; background: var(--blue); }
+    .stat[data-key="liver"] .bar-fill { background: #ff7e78; }
+    .stat[data-key="money"] .bar-fill { background: var(--green); }
+    .stat[data-key="happy"] .bar-fill { background: var(--yellow); }
+    .stat[data-key="social"] .bar-fill { background: var(--pink); }
+    .stat[data-key="pride"] .bar-fill { background: #c6a4ff; }
+    .stat[data-key="skill"] .bar-fill { background: var(--orange); }
+    .stat-note { margin: 10px 0 0; font-size: .78rem; }
+
+    .dialogue-wrap { position: relative; margin-top: 24px; }
+    .speaker { position: absolute; top: -15px; left: 14px; z-index: 1; background: var(--pink); }
+    .dialogue {
+      display: block;
+      width: 100%;
+      min-height: 145px;
+      padding: 30px 17px 36px;
+      border: 3px solid var(--ink);
+      background: white;
+      box-shadow: var(--shadow);
+      text-align: left;
+      cursor: pointer;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .dialogue-text { font-size: 1.08rem; font-weight: 700; }
+    .dialogue-hint { display: block; margin-top: 16px; text-align: right; font-size: .8rem; font-weight: 800; }
+
+    .choices { display: grid; gap: 12px; margin-top: 20px; }
+    .choice {
+      display: block;
+      width: 100%;
+      min-height: 56px;
+      padding: 12px 14px;
+      border: 3px solid var(--ink);
+      background: #fff;
+      box-shadow: var(--shadow);
+      text-align: left;
+      cursor: pointer;
+    }
+    .choice:not(:disabled):active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--ink); }
+    .choice:disabled { background: #e6e6e6; color: #555; box-shadow: none; cursor: not-allowed; }
+    .choice-title { display: block; font-weight: 900; }
+    .choice-sub, .choice-req { display: block; margin-top: 3px; font-size: .85rem; }
+    .choice-req { color: #9b1c1c; font-weight: 800; }
+
+    .ending-image {
+      display: block;
+      width: 100%;
+      max-height: 440px;
+      object-fit: contain;
+      background: #eee4c8;
+      border-bottom: 3px solid var(--ink);
+    }
+    .ending-body { padding: 18px; }
+    .ending-type { display: inline-block; margin-bottom: 8px; background: var(--pink); }
+    .ending-title { margin: 0 -18px 16px; padding: 10px 18px; background: var(--yellow); border-block: 3px solid var(--ink); }
+    .tagline { font-weight: 900; font-size: 1.15rem; }
+    .ending-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .verdict { margin-top: 16px; padding: 12px; border: 2px solid var(--ink); background: var(--blue); font-weight: 800; white-space: pre-wrap; }
+    .section-title { margin: 24px 0 12px; font-size: 1.2rem; }
+    .ending-actions { margin-top: 20px; }
+
+    .gallery-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
+    .gallery-item {
+      display: block;
+      width: 100%;
+      min-height: 48px;
+      padding: 0;
+      border: 3px solid var(--ink);
+      background: white;
+      box-shadow: 3px 3px 0 var(--ink);
+      overflow: hidden;
+      text-align: left;
+      cursor: pointer;
+    }
+    .gallery-item:disabled { cursor: default; }
+    .gallery-item img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #ddd; }
+    .gallery-item.locked img { filter: grayscale(1) brightness(.65); }
+    .gallery-name { display: block; padding: 8px; font-weight: 900; overflow-wrap: anywhere; }
+    .gallery-count { margin-top: 16px; font-weight: 800; }
+
+    dialog {
+      width: min(92vw, 600px);
+      max-height: 85vh;
+      border: 3px solid var(--ink);
+      padding: 0;
+      box-shadow: 6px 6px 0 var(--ink);
+    }
+    dialog::backdrop { background: rgba(0, 0, 0, .65); }
+    .dialog-close { margin-top: 18px; }
+
+    .flow { display: grid; gap: 8px; margin-top: 20px; }
+    .flow-card { padding: 14px; border: 3px solid var(--ink); background: white; text-align: center; font-weight: 900; box-shadow: 3px 3px 0 var(--ink); }
+    .flow-card:nth-child(4n + 1) { background: var(--yellow); }
+    .flow-card:nth-child(4n + 3) { background: var(--blue); }
+    .flow-arrow { text-align: center; font-size: 1.7rem; font-weight: 900; line-height: 1; }
+    .flow-branches { display: grid; gap: 10px; }
+    .flow-branches .flow-card:nth-child(1) { background: var(--pink); }
+    .flow-branches .flow-card:nth-child(2) { background: var(--green); }
+    .flow-branches .flow-card:nth-child(3) { background: var(--orange); }
+    .flow-card small { display: block; font-weight: 700; }
+
+    .notice { margin-top: 14px; padding: 12px; border: 2px solid var(--ink); background: #fff0be; font-weight: 700; }
+    .toast {
+      position: fixed;
+      z-index: 20;
+      left: 50%;
+      bottom: max(18px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      width: max-content;
+      max-width: calc(100vw - 28px);
+      padding: 12px 16px;
+      border: 3px solid var(--ink);
+      background: var(--yellow);
+      box-shadow: var(--shadow);
+      font-weight: 900;
+      white-space: pre-line;
+      overflow-wrap: anywhere;
+      pointer-events: none;
+    }
+
+    @media (min-width: 600px) {
+      .app { padding: 28px 20px 48px; }
+      .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .gallery-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .flow-branches { grid-template-columns: repeat(3, 1fr); }
+      .button-grid.home-buttons { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <section id="home-screen" aria-labelledby="home-title">
+      <div class="panel hero">
+        <span class="eyebrow">人生選擇題開考！</span>
+        <h1 id="home-title" class="title-strip">電機系人生模擬器：從大一到分紅</h1>
+        <p class="subtitle">從期中考、爆肝實驗室到職涯岔路，你的電機人生由你選！</p>
+      </div>
+
+      <div class="panel">
+        <fieldset>
+          <legend>選擇性別</legend>
+          <div class="option-grid">
+            <label class="option"><input type="radio" name="gender" value="male" checked><span>男</span></label>
+            <label class="option"><input type="radio" name="gender" value="female"><span>女</span></label>
+            <label class="option"><input type="radio" name="gender" value="na"><span>不說</span></label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>選擇背景</legend>
+          <div class="option-grid background-grid">
+            <label class="option"><input type="radio" name="background" value="normal" checked><span>一般家庭</span></label>
+            <label class="option"><input type="radio" name="background" value="rich"><span>家裡有礦</span></label>
+            <label class="option"><input type="radio" name="background" value="rural"><span>鄉下小孩</span></label>
+            <label class="option"><input type="radio" name="background" value="genius"><span>學霸</span></label>
+          </div>
+        </fieldset>
+
+        <div class="button-grid home-buttons">
+          <button id="start-button" class="btn primary" type="button">開始新人生</button>
+          <button id="continue-button" class="btn green hidden" type="button">續玩</button>
+          <button id="home-gallery-button" class="btn pink" type="button">結局圖鑑</button>
+          <button id="collaboration-button" class="btn blue" type="button">三 AI 協作</button>
+        </div>
+        <p id="data-notice" class="notice hidden" role="status"></p>
+      </div>
+    </section>
+
+    <section id="game-screen" class="hidden" aria-labelledby="game-title">
+      <div class="top-actions">
+        <button class="btn small restart-button" type="button">重新開始</button>
+        <button class="btn small home-button" type="button">回首頁</button>
+      </div>
+      <h2 id="game-title" class="title-strip"><span id="game-stage" class="stage"></span><span id="game-node-title"></span></h2>
+      <span id="game-scene" class="sticker scene-label"></span>
+
+      <details class="panel stats-panel" open>
+        <summary>人生數值 <span class="sr-only"></span></summary>
+        <div id="game-stats" class="stats"></div>
+        <p class="stat-note">肝越高越糟；存款單位為萬，可為負數。</p>
+      </details>
+
+      <div id="dialogue-wrap" class="dialogue-wrap">
+        <span id="speaker" class="sticker speaker"></span>
+        <button id="dialogue-button" class="dialogue" type="button" aria-label="推進對話">
+          <span id="dialogue-text" class="dialogue-text"></span>
+          <span id="dialogue-hint" class="dialogue-hint">點一下繼續 ▶</span>
+        </button>
+      </div>
+      <div id="choices" class="choices hidden" aria-label="選擇行動"></div>
+      <p id="game-error" class="notice hidden" role="alert"></p>
+    </section>
+
+    <section id="ending-screen" class="hidden" aria-labelledby="ending-heading">
+      <div class="top-actions">
+        <button class="btn small home-button" type="button">回首頁</button>
+      </div>
+      <div id="ending-card" class="card"></div>
+      <h3 class="section-title">人生數值總評</h3>
+      <div id="ending-stats" class="stats"></div>
+      <p class="stat-note">肝越高越糟；存款單位為萬。</p>
+      <div class="button-grid ending-actions">
+        <button id="replay-button" class="btn primary" type="button">再玩一次</button>
+        <button id="ending-gallery-button" class="btn pink" type="button">看圖鑑</button>
+        <button id="share-button" class="btn blue" type="button">複製分享文案</button>
+      </div>
+    </section>
+
+    <section id="gallery-screen" class="hidden" aria-labelledby="gallery-heading">
+      <div class="top-actions">
+        <button id="gallery-back-button" class="btn small" type="button">返回</button>
+        <button class="btn small home-button" type="button">回首頁</button>
+      </div>
+      <h2 id="gallery-heading" class="title-strip">結局圖鑑</h2>
+      <p id="gallery-count" class="gallery-count"></p>
+      <div id="gallery-grid" class="gallery-grid"></div>
+    </section>
+
+    <section id="collaboration-screen" class="hidden" aria-labelledby="collaboration-heading">
+      <div class="top-actions">
+        <button class="btn small home-button" type="button">回首頁</button>
+      </div>
+      <h2 id="collaboration-heading" class="title-strip">三 AI 協作</h2>
+      <div class="flow" aria-label="三 AI 協作流程">
+        <div class="flow-card">使用者梗圖</div>
+        <div class="flow-arrow" aria-hidden="true">↓</div>
+        <div class="flow-card">Muse 協調</div>
+        <div class="flow-arrow" aria-hidden="true">↓</div>
+        <div class="flow-branches">
+          <div class="flow-card">Claude<small>劇情 46 節點</small></div>
+          <div class="flow-card">Codex<small>遊戲引擎</small></div>
+          <div class="flow-card">Antigravity<small>隨機事件 18＋結局 14</small></div>
+        </div>
+        <div class="flow-arrow" aria-hidden="true">↓</div>
+        <div class="flow-card">整合 QA</div>
+        <div class="flow-arrow" aria-hidden="true">↓</div>
+        <div class="flow-card">GitHub Pages</div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="ending-dialog" aria-label="結局詳情">
+    <div id="dialog-content"></div>
+  </dialog>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="data.js"></script>
+  <script>
+    (() => {
+      "use strict";
+
+      const SAVE_KEY = "ee-life-save-v1";
+      const ENDINGS_KEY = "ee-life-endings-v1";
+      const STAT_KEYS = ["gpa", "liver", "money", "happy", "social", "pride", "skill"];
+      const STAT_LABELS = {
+        gpa: "GPA",
+        liver: "肝",
+        money: "存款",
+        happy: "快樂",
+        social: "社交",
+        pride: "自尊",
+        skill: "技能"
+      };
+      const BASE_STATS = { gpa: 55, liver: 20, money: 10, happy: 60, social: 55, pride: 50, skill: 50 };
+      const data = window.GAME_DATA && typeof window.GAME_DATA === "object" ? window.GAME_DATA : {};
+      const nodes = Array.isArray(data.nodes) ? data.nodes : [];
+      const randoms = Array.isArray(data.randoms) ? data.randoms : [];
+      const endings = Array.isArray(data.endings) ? data.endings : [];
+      const nodeMap = new Map(nodes.filter(item => item && item.id != null).map(item => [String(item.id), item]));
+      const randomMap = new Map(randoms.filter(item => item && item.id != null).map(item => [String(item.id), item]));
+      const endingMap = new Map(endings.filter(item => item && item.id != null).map(item => [String(item.id), item]));
+      const screens = {
+        home: document.getElementById("home-screen"),
+        game: document.getElementById("game-screen"),
+        ending: document.getElementById("ending-screen"),
+        gallery: document.getElementById("gallery-screen"),
+        collaboration: document.getElementById("collaboration-screen")
+      };
+
+      let state = null;
+      let currentScreen = "home";
+      let galleryReturn = "home";
+      let currentEnding = null;
+      let lineIndex = 0;
+      let displayedChars = 0;
+      let typingTimer = null;
+      let toastTimer = null;
+
+      function safeText(value, fallback = "") {
+        return value == null ? fallback : String(value);
+      }
+
+      function readStorage(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          return raw === null ? fallback : JSON.parse(raw);
+        } catch (error) {
+          return fallback;
+        }
+      }
+
+      function writeStorage(key, value) {
+        try {
+          localStorage.setItem(key, JSON.stringify(value));
+          return true;
+        } catch (error) {
+          return false;
+        }
+      }
+
+      function removeStorage(key) {
+        try { localStorage.removeItem(key); } catch (error) { /* 私密瀏覽或儲存空間不可用 */ }
+      }
+
+      function clamp(value) {
+        return Math.max(0, Math.min(100, value));
+      }
+
+      function finiteNumber(value, fallback = 0) {
+        const number = Number(value);
+        return Number.isFinite(number) ? number : fallback;
+      }
+
+      function normalizedStats(source) {
+        const result = {};
+        for (const key of STAT_KEYS) {
+          const value = finiteNumber(source && source[key], BASE_STATS[key]);
+          result[key] = key === "money" ? value : clamp(value);
+        }
+        return result;
+      }
+
+      function formatNumber(value) {
+        return Number.isInteger(value) ? String(value) : String(Math.round(value * 100) / 100);
+      }
+
+      function showScreen(name) {
+        stopTyping();
+        for (const [key, element] of Object.entries(screens)) {
+          element.classList.toggle("hidden", key !== name);
+        }
+        currentScreen = name;
+        window.scrollTo(0, 0);
+      }
+
+      function showToast(message) {
+        const element = document.getElementById("toast");
+        clearTimeout(toastTimer);
+        element.textContent = message;
+        element.classList.remove("hidden");
+        toastTimer = setTimeout(() => element.classList.add("hidden"), 3200);
+      }
+
+      function makeElement(tag, className, text) {
+        const element = document.createElement(tag);
+        if (className) element.className = className;
+        if (text != null) element.textContent = safeText(text);
+        return element;
+      }
+
+      function renderStats(container, stats) {
+        container.replaceChildren();
+        for (const key of STAT_KEYS) {
+          const value = finiteNumber(stats[key]);
+          const item = makeElement("div", "stat");
+          item.dataset.key = key;
+          const head = makeElement("div", "stat-head");
+          head.append(makeElement("span", "", STAT_LABELS[key]));
+          head.append(makeElement("span", "", formatNumber(value) + (key === "money" ? " 萬" : " / 100")));
+          const bar = makeElement("div", "bar");
+          bar.setAttribute("aria-hidden", "true");
+          const fill = makeElement("div", "bar-fill");
+          fill.style.width = clamp(value) + "%";
+          bar.append(fill);
+          item.append(head, bar);
+          container.append(item);
+        }
+      }
+
+      function saveGame() {
+        if (state && !writeStorage(SAVE_KEY, state)) {
+          showToast("無法儲存進度，請檢查瀏覽器儲存設定。");
+        }
+        updateContinueButton();
+      }
+
+      function validSave(saved) {
+        if (!saved || typeof saved !== "object" || !saved.stats || !saved.flags) return false;
+        if (saved.finished) return endingMap.has(String(saved.endingId));
+        if (saved.currentKind === "random") {
+          return randomMap.has(String(saved.currentId)) && typeof saved.returnTo === "string";
+        }
+        return nodeMap.has(String(saved.currentId));
+      }
+
+      function updateContinueButton() {
+        const saved = readStorage(SAVE_KEY, null);
+        document.getElementById("continue-button").classList.toggle("hidden", !validSave(saved));
+      }
+
+      function newGame() {
+        if (!nodes.length || !nodeMap.size) {
+          showToast("找不到劇情資料，請確認 data.js 已正確載入。");
+          return;
+        }
+        const gender = document.querySelector('input[name="gender"]:checked').value;
+        const background = document.querySelector('input[name="background"]:checked').value;
+        const stats = { ...BASE_STATS };
+        if (background === "rich") { stats.money += 80; stats.happy += 10; }
+        if (background === "genius") { stats.gpa += 18; stats.skill += 15; stats.social -= 5; }
+        if (background === "rural") { stats.social += 10; stats.pride += 5; stats.money -= 5; }
+        const firstNode = nodes.find(item => item && item.id != null);
+        state = {
+          stats: normalizedStats(stats),
+          flags: { gender, background },
+          currentId: String(firstNode.id),
+          currentKind: "node",
+          returnTo: null,
+          usedRandoms: [],
+          triggeredSpecials: [],
+          finished: false,
+          endingId: null
+        };
+        saveGame();
+        showNode();
+      }
+
+      function restoreGame() {
+        const saved = readStorage(SAVE_KEY, null);
+        if (!validSave(saved)) {
+          updateContinueButton();
+          showToast("找不到可用的存檔。");
+          return;
+        }
+        state = {
+          ...saved,
+          stats: normalizedStats(saved.stats),
+          flags: { ...saved.flags },
+          usedRandoms: Array.isArray(saved.usedRandoms) ? saved.usedRandoms.map(String) : [],
+          triggeredSpecials: Array.isArray(saved.triggeredSpecials) ? saved.triggeredSpecials.map(String) : []
+        };
+        if (state.finished) showEnding(state.endingId);
+        else showNode();
+      }
+
+      function currentNode() {
+        if (!state) return null;
+        return state.currentKind === "random"
+          ? randomMap.get(String(state.currentId))
+          : nodeMap.get(String(state.currentId));
+      }
+
+      function stopTyping() {
+        if (typingTimer !== null) {
+          clearInterval(typingTimer);
+          typingTimer = null;
+        }
+      }
+
+      function showNode() {
+        const node = currentNode();
+        if (!node) {
+          showScreen("game");
+          document.getElementById("game-error").textContent = "找不到目前的劇情節點，請回首頁重新開始。";
+          document.getElementById("game-error").classList.remove("hidden");
+          document.getElementById("dialogue-wrap").classList.add("hidden");
+          document.getElementById("choices").classList.add("hidden");
+          return;
+        }
+        showScreen("game");
+        document.getElementById("game-error").classList.add("hidden");
+        document.getElementById("game-stage").textContent = safeText(node.stage, "人生進行中");
+        document.getElementById("game-node-title").textContent = safeText(node.title, "人生選擇");
+        document.getElementById("game-scene").textContent = safeText(node.scene, "場景");
+        renderStats(document.getElementById("game-stats"), state.stats);
+        document.getElementById("choices").classList.add("hidden");
+        lineIndex = 0;
+        const lines = Array.isArray(node.lines) ? node.lines : [];
+        if (lines.length) {
+          document.getElementById("dialogue-wrap").classList.remove("hidden");
+          startLine();
+        } else {
+          document.getElementById("dialogue-wrap").classList.add("hidden");
+          renderChoices();
+        }
+      }
+
+      function startLine() {
+        stopTyping();
+        const node = currentNode();
+        const lines = node && Array.isArray(node.lines) ? node.lines : [];
+        const line = lines[lineIndex] || {};
+        const text = safeText(line.text);
+        const characters = Array.from(text);
+        const textElement = document.getElementById("dialogue-text");
+        document.getElementById("speaker").textContent = safeText(line.who, "旁白");
+        document.getElementById("dialogue-hint").textContent = "點一下補完 ▶";
+        textElement.textContent = "";
+        displayedChars = 0;
+        if (!characters.length || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          displayedChars = characters.length;
+          textElement.textContent = text;
+          document.getElementById("dialogue-hint").textContent = "點一下繼續 ▶";
+          return;
+        }
+        typingTimer = setInterval(() => {
+          displayedChars++;
+          textElement.textContent = characters.slice(0, displayedChars).join("");
+          if (displayedChars >= characters.length) {
+            stopTyping();
+            document.getElementById("dialogue-hint").textContent = "點一下繼續 ▶";
+          }
+        }, 25);
+      }
+
+      function advanceDialogue() {
+        const node = currentNode();
+        const lines = node && Array.isArray(node.lines) ? node.lines : [];
+        const line = lines[lineIndex];
+        if (!line) return;
+        const characters = Array.from(safeText(line.text));
+        if (displayedChars < characters.length) {
+          stopTyping();
+          displayedChars = characters.length;
+          document.getElementById("dialogue-text").textContent = characters.join("");
+          document.getElementById("dialogue-hint").textContent = "點一下繼續 ▶";
+          return;
+        }
+        lineIndex++;
+        if (lineIndex < lines.length) {
+          startLine();
+        } else {
+          document.getElementById("dialogue-wrap").classList.add("hidden");
+          renderChoices();
+        }
+      }
+
+      function requirementsMet(choice) {
+        const minimums = choice && choice.req && choice.req.min;
+        if (!minimums || typeof minimums !== "object") return true;
+        return Object.entries(minimums).every(([key, value]) => {
+          return Object.prototype.hasOwnProperty.call(state.stats, key) &&
+            state.stats[key] >= finiteNumber(value, Infinity);
+        });
+      }
+
+      function renderChoices() {
+        const node = currentNode();
+        const choices = node && Array.isArray(node.choices) ? node.choices : [];
+        const container = document.getElementById("choices");
+        container.replaceChildren();
+        container.classList.remove("hidden");
+        if (!choices.length) {
+          const message = makeElement("p", "notice", "這個節點沒有可選的行動。請回首頁重新開始，或檢查劇情資料。");
+          container.append(message);
+          return;
+        }
+        choices.forEach(choice => {
+          const item = choice && typeof choice === "object" ? choice : {};
+          const button = makeElement("button", "choice");
+          button.type = "button";
+          button.append(makeElement("span", "choice-title", safeText(item.text, "選擇")));
+          if (item.sub != null && item.sub !== "") button.append(makeElement("span", "choice-sub", item.sub));
+          const available = requirementsMet(item);
+          button.disabled = !available;
+          if (!available) {
+            const label = item.req && item.req.label ? item.req.label : "條件尚未達成";
+            button.append(makeElement("span", "choice-req", label));
+          }
+          button.addEventListener("click", () => choose(item));
+          container.append(button);
+        });
+      }
+
+      function choose(choice) {
+        if (!state || !requirementsMet(choice)) return;
+        const changes = [];
+        const effects = choice.effects && typeof choice.effects === "object" ? choice.effects : {};
+        for (const key of STAT_KEYS) {
+          if (!Object.prototype.hasOwnProperty.call(effects, key)) continue;
+          const delta = finiteNumber(effects[key], 0);
+          const before = state.stats[key];
+          const nextValue = before + delta;
+          state.stats[key] = key === "money" ? nextValue : clamp(nextValue);
+          const actual = state.stats[key] - before;
+          if (actual !== 0) {
+            changes.push(STAT_LABELS[key] + (actual > 0 ? "+" : "") + formatNumber(actual) + (key === "money" ? "萬" : ""));
+          }
+        }
+        if (choice.flags && typeof choice.flags === "object" && !Array.isArray(choice.flags)) {
+          Object.assign(state.flags, choice.flags);
+        }
+        const messages = [];
+        if (changes.length) messages.push(changes.join("　"));
+        if (choice.toast != null && choice.toast !== "") messages.push(safeText(choice.toast));
+        if (messages.length) showToast(messages.join("\n"));
+        const next = choice.next == null ? "" : String(choice.next);
+        if (!next) {
+          saveGame();
+          showToast("此選項缺少下一個節點，請檢查劇情資料。");
+          return;
+        }
+        navigate(next);
+      }
+
+      function navigate(next) {
+        if (next === "END") {
+          finishGame();
+          return;
+        }
+        if (next === "RETURN") {
+          if (state.currentKind !== "random" || !state.returnTo) {
+            showToast("找不到隨機事件的返回節點。");
+            saveGame();
+            return;
+          }
+          const destination = state.returnTo;
+          state.returnTo = null;
+          enterMainNode(destination, true);
+          return;
+        }
+        if (!nodeMap.has(next)) {
+          showToast("找不到劇情節點：" + next);
+          saveGame();
+          return;
+        }
+        enterMainNode(next, false);
+      }
+
+      function enterMainNode(destination, returningFromRandom) {
+        const target = nodeMap.get(String(destination));
+        if (!target) {
+          showToast("找不到劇情節點：" + destination);
+          saveGame();
+          return;
+        }
+
+        // 特殊事件優先於一般隨機事件，每種事件只觸發一次。
+        let special = null;
+        if (state.stats.gpa < 25 && safeText(target.stage).includes("大二") &&
+            !state.triggeredSpecials.includes("x01") && nodeMap.has("x01")) {
+          special = "x01";
+        } else if (state.stats.liver >= 92 &&
+                   !state.triggeredSpecials.includes("x02") && nodeMap.has("x02")) {
+          special = "x02";
+        }
+        if (special) {
+          state.triggeredSpecials.push(special);
+          state.currentKind = "node";
+          state.currentId = special;
+          state.returnTo = null;
+          saveGame();
+          showNode();
+          return;
+        }
+
+        if (!returningFromRandom) {
+          const available = randoms.filter(item => item && item.id != null && !state.usedRandoms.includes(String(item.id)));
+          if (available.length && Math.random() < 0.35) {
+            const event = available[Math.floor(Math.random() * available.length)];
+            state.usedRandoms.push(String(event.id));
+            state.currentKind = "random";
+            state.currentId = String(event.id);
+            state.returnTo = String(destination);
+            saveGame();
+            showNode();
+            return;
+          }
+        }
+        state.currentKind = "node";
+        state.currentId = String(destination);
+        state.returnTo = null;
+        saveGame();
+        showNode();
+      }
+
+      function flagOn(value) {
+        return value !== false && value !== null && value !== undefined && value !== "" && value !== 0;
+      }
+
+      // 優先處理特殊事件與明確職涯，再依背景、性別及數值細分；
+      // 最後用存款與快樂值保證每次都能落到 system、paper 或 dog。
+      function determineEnding(gameState) {
+        const f = gameState.flags || {};
+        const s = gameState.stats || {};
+        const career = safeText(f.career).toLowerCase();
+        const finalPush = f.final === "push" || f.final_choice === "push" ||
+          f.final_decision === "push" || f.final_push === "push" || f.final_push === true ||
+          f.finalPush === true || f.push === true || f.push === "push";
+        if (flagOn(f.leak)) return "cctv";
+        if (career === "professor" && flagOn(f.complain_prof)) return "brain";
+        if (career === "professor") return "professor";
+        if (career === "phd_abroad" || (flagOn(f.abroad_offer) && finalPush && s.skill >= 65)) return "abroad";
+        if (career === "taipower" || career === "state") return "taipower";
+        if (career === "hometown") return "hometown";
+        if (career === "startup") return "startup";
+        if (career === "foreign") return "foreign";
+        if (f.background === "rich" && s.happy >= 68) return "dog";
+        if (f.gender === "female" && career === "ic") return "woman";
+        if (career === "ic" && flagOn(f.dcard_rant) && s.pride >= 62) return "kong";
+        if (career === "ic" && (s.gpa >= 68 || s.skill >= 75)) return "elite";
+        if (career === "tsmc" && s.money >= 120) return "paper";
+        if (career === "system") return "system";
+        if (career === "tsmc") return "paper";
+        if (career === "ic") return "elite";
+        if (s.money >= 120) return "paper";
+        if (s.happy >= 68) return "dog";
+        return "system";
+      }
+
+      function finishGame() {
+        const endingId = determineEnding(state);
+        if (!endingMap.has(endingId)) {
+          saveGame();
+          showToast("找不到結局資料：" + endingId + "，請檢查 data.js。");
+          return;
+        }
+        state.finished = true;
+        state.endingId = endingId;
+        const unlocked = getUnlocked();
+        if (!unlocked.includes(endingId)) {
+          unlocked.push(endingId);
+          if (!writeStorage(ENDINGS_KEY, unlocked)) showToast("無法儲存圖鑑進度。");
+        }
+        saveGame();
+        showEnding(endingId);
+      }
+
+      function getUnlocked() {
+        const value = readStorage(ENDINGS_KEY, []);
+        return Array.isArray(value) ? value.map(String) : [];
+      }
+
+      function makeEndingCard(ending, includeClose) {
+        const wrapper = document.createDocumentFragment();
+        if (ending.img) {
+          const img = document.createElement("img");
+          img.className = "ending-image";
+          img.src = safeText(ending.img);
+          img.alt = safeText(ending.title, "結局插圖");
+          img.addEventListener("error", () => { img.hidden = true; });
+          wrapper.append(img);
+        }
+        const body = makeElement("div", "ending-body");
+        body.append(makeElement("span", "sticker ending-type", safeText(ending.type, "人生結局")));
+        const title = makeElement("h2", "ending-title", safeText(ending.title, "未命名結局"));
+        if (!includeClose) title.id = "ending-heading";
+        body.append(title);
+        if (ending.tagline) body.append(makeElement("p", "tagline", ending.tagline));
+        if (ending.text) body.append(makeElement("p", "ending-text", ending.text));
+        if (ending.verdict) body.append(makeElement("div", "verdict", ending.verdict));
+        if (includeClose) {
+          const close = makeElement("button", "btn dialog-close", "關閉");
+          close.type = "button";
+          close.addEventListener("click", () => document.getElementById("ending-dialog").close());
+          body.append(close);
+        }
+        wrapper.append(body);
+        return wrapper;
+      }
+
+      function showEnding(id) {
+        const ending = endingMap.get(String(id));
+        if (!ending || !state) {
+          showToast("找不到結局資料。");
+          return;
+        }
+        currentEnding = ending;
+        document.getElementById("ending-card").replaceChildren(makeEndingCard(ending, false));
+        renderStats(document.getElementById("ending-stats"), state.stats);
+        showScreen("ending");
+      }
+
+      function showGallery(from) {
+        galleryReturn = from || "home";
+        const unlocked = getUnlocked();
+        const grid = document.getElementById("gallery-grid");
+        grid.replaceChildren();
+        const knownCount = endings.filter(ending => ending && ending.id != null && unlocked.includes(String(ending.id))).length;
+        document.getElementById("gallery-count").textContent = "已解鎖 " + knownCount + " / " + endings.length;
+        if (!endings.length) {
+          grid.append(makeElement("p", "notice", "目前沒有結局資料，請確認 data.js 已正確載入。"));
+        }
+        endings.forEach(ending => {
+          if (!ending || ending.id == null) return;
+          const isUnlocked = unlocked.includes(String(ending.id));
+          const button = makeElement("button", "gallery-item" + (isUnlocked ? "" : " locked"));
+          button.type = "button";
+          button.disabled = !isUnlocked;
+          if (ending.img) {
+            const img = document.createElement("img");
+            img.src = safeText(ending.img);
+            img.alt = isUnlocked ? safeText(ending.title, "結局縮圖") : "未解鎖結局";
+            img.loading = "lazy";
+            img.addEventListener("error", () => { img.hidden = true; });
+            button.append(img);
+          }
+          button.append(makeElement("span", "gallery-name", isUnlocked ? safeText(ending.title, "未命名結局") : "???"));
+          if (isUnlocked) button.addEventListener("click", () => openEndingDialog(ending));
+          grid.append(button);
+        });
+        showScreen("gallery");
+      }
+
+      function openEndingDialog(ending) {
+        const dialog = document.getElementById("ending-dialog");
+        document.getElementById("dialog-content").replaceChildren(makeEndingCard(ending, true));
+        if (typeof dialog.showModal === "function") dialog.showModal();
+        else {
+          dialog.setAttribute("open", "");
+          const close = dialog.querySelector(".dialog-close");
+          close.addEventListener("click", () => dialog.removeAttribute("open"), { once: true });
+        }
+      }
+
+      function goHome() {
+        showScreen("home");
+        updateContinueButton();
+      }
+
+      function restart() {
+        if (!window.confirm("確定要重新開始嗎？目前的人生進度會被覆蓋。")) return;
+        removeStorage(SAVE_KEY);
+        state = null;
+        goHome();
+      }
+
+      async function copyShare() {
+        if (!state || !currentEnding) return;
+        const lines = [
+          "我在《電機系人生模擬器：從大一到分紅》解鎖了「" + safeText(currentEnding.title) + "」！",
+          safeText(currentEnding.tagline),
+          STAT_KEYS.map(key => STAT_LABELS[key] + " " + formatNumber(state.stats[key]) + (key === "money" ? "萬" : "")).join("／")
+        ].filter(Boolean);
+        const text = lines.join("\n");
+        try {
+          if (!navigator.clipboard || !window.isSecureContext) throw new Error("clipboard unavailable");
+          await navigator.clipboard.writeText(text);
+          showToast("分享文案已複製！");
+        } catch (error) {
+          const textarea = document.createElement("textarea");
+          textarea.value = text;
+          textarea.setAttribute("readonly", "");
+          textarea.style.position = "fixed";
+          textarea.style.left = "-9999px";
+          document.body.append(textarea);
+          textarea.select();
+          let copied = false;
+          try { copied = document.execCommand("copy"); } catch (copyError) { copied = false; }
+          textarea.remove();
+          if (copied) showToast("分享文案已複製！");
+          else {
+            const manual = document.createElement("textarea");
+            manual.value = text;
+            manual.setAttribute("aria-label", "分享文案，請手動複製");
+            manual.style.width = "100%";
+            manual.style.minHeight = "120px";
+            const dialog = document.getElementById("ending-dialog");
+            const content = document.getElementById("dialog-content");
+            const body = makeElement("div", "ending-body");
+            body.append(makeElement("p", "tagline", "請選取並複製分享文案"));
+            body.append(manual);
+            const close = makeElement("button", "btn dialog-close", "關閉");
+            close.type = "button";
+            close.addEventListener("click", () => {
+              if (typeof dialog.close === "function") dialog.close();
+              else dialog.removeAttribute("open");
+            });
+            body.append(close);
+            content.replaceChildren(body);
+            if (typeof dialog.showModal === "function") dialog.showModal();
+            else dialog.setAttribute("open", "");
+            manual.focus();
+            manual.select();
+          }
+        }
+      }
+
+      document.getElementById("start-button").addEventListener("click", () => {
+        if (validSave(readStorage(SAVE_KEY, null)) &&
+            !window.confirm("開始新人生會覆蓋目前存檔，確定繼續嗎？")) return;
+        newGame();
+      });
+      document.getElementById("continue-button").addEventListener("click", restoreGame);
+      document.getElementById("home-gallery-button").addEventListener("click", () => showGallery("home"));
+      document.getElementById("ending-gallery-button").addEventListener("click", () => showGallery("ending"));
+      document.getElementById("collaboration-button").addEventListener("click", () => showScreen("collaboration"));
+      document.getElementById("gallery-back-button").addEventListener("click", () => {
+        if (galleryReturn === "ending" && currentEnding && state) showEnding(currentEnding.id);
+        else goHome();
+      });
+      document.getElementById("dialogue-button").addEventListener("click", advanceDialogue);
+      document.getElementById("replay-button").addEventListener("click", restart);
+      document.getElementById("share-button").addEventListener("click", copyShare);
+      document.querySelectorAll(".home-button").forEach(button => button.addEventListener("click", goHome));
+      document.querySelectorAll(".restart-button").forEach(button => button.addEventListener("click", restart));
+
+      if (!nodes.length || !endings.length) {
+        const notice = document.getElementById("data-notice");
+        notice.textContent = "請確認同目錄的 data.js 已提供 GAME_DATA 劇情與結局資料。";
+        notice.classList.remove("hidden");
+      }
+      updateContinueButton();
+    })();
+  </script>
+</body>
+</html>
