@@ -276,27 +276,15 @@
     }
     .portrait-card.pop { animation: portrait-pop .3s ease-out; }
 
-    /* 講話動畫：打字時肖像 bob + 嘴巴開合 + 對話波紋，講完自動停 */
-    .portrait-card { --mouth-x: 64%; --mouth-y: 62%; }
+    /* 講話動畫：打字時肖像輕輕 bob + 對話波紋，講完自動停（不疊嘴巴，避免亂飄） */
     .portrait-card img { transform-origin: 50% 92%; }
-    .portrait-card.talking img { animation: talking-bob .22s ease-in-out infinite alternate; }
+    .portrait-card.talking img { animation: talking-bob .3s ease-in-out infinite alternate; }
     @keyframes talking-bob {
       from { transform: translateY(0) rotate(-.6deg) scaleY(1); }
-      to   { transform: translateY(-3px) rotate(.7deg) scaleY(.985); }
-    }
-    .mouth {
-      position: absolute; left: var(--mouth-x); top: var(--mouth-y); z-index: 2;
-      width: 17px; height: 4px; border: 2px solid var(--ink); border-radius: 50%;
-      background: #8a3434; opacity: 0; pointer-events: none;
-      transform: translate(-50%, -50%);
-    }
-    .portrait-card.talking .mouth { opacity: 1; animation: mouth-flap .18s ease-in-out infinite alternate; }
-    @keyframes mouth-flap {
-      from { height: 3px; width: 15px; }
-      to   { height: 11px; width: 18px; }
+      to   { transform: translateY(-2px) rotate(.5deg) scaleY(.99); }
     }
     .speech-waves {
-      position: absolute; top: 34%; right: -13px; z-index: 3;
+      position: absolute; top: 30%; right: 2px; z-index: 3;
       font-weight: 900; font-size: 1rem; letter-spacing: -2px;
       opacity: 0; pointer-events: none; transform: rotate(90deg);
     }
@@ -305,11 +293,8 @@
       from { transform: rotate(90deg) scale(.85); opacity: .35; }
       to   { transform: rotate(90deg) scale(1.12); opacity: 1; }
     }
-    .portrait-card.talking .expression-label { animation: label-wiggle .3s ease-in-out infinite alternate; }
-    @keyframes label-wiggle { from { transform: rotate(-.7deg); } to { transform: rotate(.7deg); } }
     @media (prefers-reduced-motion: reduce) {
-      .portrait-card.talking img, .portrait-card.talking .mouth,
-      .portrait-card.talking .speech-waves, .portrait-card.talking .expression-label { animation: none; }
+      .portrait-card.talking img, .portrait-card.talking .speech-waves { animation: none; }
     }
     .dialogue {
       flex: 1;
@@ -450,9 +435,9 @@
         <h1 id="home-title" class="title-strip">電機系人生模擬器：從大一到分紅</h1>
         <p class="subtitle">從期中考、爆肝實驗室到職涯岔路，你的電機人生由你選！64 個節點、239 句對話、14 種結局——你會走到哪一張梗圖？</p>
         <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px">
-          <img src="assets/portraits/hero-rich.jpg?v=3" alt="得意有錢臉梗圖肖像" style="width:100%;height:110px;object-fit:cover;object-position:center 20%;border:3px solid #171717">
-          <img src="assets/portraits/hero-tired.jpg?v=3" alt="熬夜崩潰臉梗圖肖像" style="width:100%;height:110px;object-fit:cover;object-position:center 20%;border:3px solid #171717">
-          <img src="assets/portraits/happy.jpg?v=3" alt="快樂小狗臉梗圖肖像" style="width:100%;height:110px;object-fit:cover;object-position:center 20%;border:3px solid #171717">
+          <img src="assets/portraits/hero-rich.jpg?v=4" alt="得意有錢臉梗圖肖像" style="width:100%;height:110px;object-fit:cover;object-position:center 20%;border:3px solid #171717">
+          <img src="assets/portraits/hero-tired.jpg?v=4" alt="熬夜崩潰臉梗圖肖像" style="width:100%;height:110px;object-fit:cover;object-position:center 20%;border:3px solid #171717">
+          <img src="assets/portraits/happy.jpg?v=4" alt="快樂小狗臉梗圖肖像" style="width:100%;height:110px;object-fit:cover;object-position:center 20%;border:3px solid #171717">
         </div>
       </div>
 
@@ -493,7 +478,7 @@
       </div>
       <h2 id="game-title" class="title-strip"><span id="game-stage" class="stage"></span><span id="game-node-title"></span></h2>
       <div class="scene-banner">
-        <img id="scene-img" src="assets/scenes/scene-campus.jpg?v=3" alt="場景圖">
+        <img id="scene-img" src="assets/scenes/scene-campus.jpg?v=4" alt="場景圖">
         <span id="game-scene" class="sticker scene-label"></span>
       </div>
 
@@ -506,8 +491,7 @@
       <div id="dialogue-wrap" class="dialogue-wrap">
         <figure id="portrait-card" class="portrait-card" title="點一下推進對話">
           <span id="speaker" class="sticker speaker"></span>
-          <img id="portrait-img" src="assets/portraits/hero-calm.jpg?v=3" alt="說話者肖像">
-          <span class="mouth" aria-hidden="true"></span>
+          <img id="portrait-img" src="assets/portraits/hero-calm.jpg?v=4" alt="說話者肖像">
           <span class="speech-waves" aria-hidden="true">)))</span>
           <figcaption id="expression-label" class="expression-label">平靜臉</figcaption>
         </figure>
@@ -573,8 +557,8 @@
   </dialog>
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="data.js?v=3"></script>
-  <script src="portraits.js?v=3"></script>
+  <script src="data.js?v=4"></script>
+  <script src="portraits.js?v=4"></script>
   <script>
     (() => {
       "use strict";
@@ -691,15 +675,9 @@
 
       function versioned(url) {
         const value = safeText(url);
-        return value && !value.includes("?") ? value + "?v=3" : value;
+        return value && !value.includes("?") ? value + "?v=4" : value;
       }
 
-      const MOUTH_POS = {
-        calm: ["66%", "60%"], tired: ["62%", "70%"], rich: ["72%", "54%"],
-        sour: ["66%", "60%"], elite: ["72%", "49%"], professor: ["76%", "70%"],
-        happy: ["62%", "38%"], partner: ["66%", "63%"], mom: ["66%", "60%"],
-        elder: ["64%", "50%"]
-      };
       function setTalking(on) {
         const card = document.getElementById("portrait-card");
         if (card) card.classList.toggle("talking", Boolean(on));
@@ -709,15 +687,11 @@
         const system = window.PORTRAIT_SYSTEM;
         const result = system && typeof system.portraitFor === "function"
           ? system.portraitFor(line, node, state ? state.stats : {})
-          : { key: "calm", src: "assets/portraits/hero-calm.jpg?v=3", label: "平靜臉" };
+          : { key: "calm", src: "assets/portraits/hero-calm.jpg?v=4", label: "平靜臉" };
         const img = document.getElementById("portrait-img");
         img.src = result.src;
         img.alt = safeText(line && line.who, "旁白") + "肖像（" + result.label + "）";
         document.getElementById("expression-label").textContent = result.label;
-        const mouth = MOUTH_POS[result.key] || MOUTH_POS.calm;
-        const portraitCard = document.getElementById("portrait-card");
-        portraitCard.style.setProperty("--mouth-x", mouth[0]);
-        portraitCard.style.setProperty("--mouth-y", mouth[1]);
         const identity = safeText(line && line.who) + "|" + result.key + "|" + result.label;
         if (identity !== lastPortraitKey) {
           lastPortraitKey = identity;
@@ -851,7 +825,7 @@
         const sceneSystem = window.PORTRAIT_SYSTEM;
         const sceneResult = sceneSystem && typeof sceneSystem.sceneFor === "function"
           ? sceneSystem.sceneFor(node)
-          : { src: "assets/scenes/scene-campus.jpg?v=3" };
+          : { src: "assets/scenes/scene-campus.jpg?v=4" };
         const sceneImg = document.getElementById("scene-img");
         sceneImg.src = sceneResult.src;
         sceneImg.alt = safeText(node.scene, "場景") + "場景圖";
