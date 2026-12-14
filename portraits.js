@@ -2,7 +2,7 @@
 // 同一份邏輯給瀏覽器（window.PORTRAIT_SYSTEM）與 node 測試（module.exports）共用。
 (function (root) {
   "use strict";
-  var VERSION = "?v=2";
+  var VERSION = "?v=3";
   var PORTRAITS = {
     calm:      { src: "assets/portraits/hero-calm.jpg" + VERSION,  label: "平靜臉" },
     tired:     { src: "assets/portraits/hero-tired.jpg" + VERSION, label: "熬夜崩潰臉" },
