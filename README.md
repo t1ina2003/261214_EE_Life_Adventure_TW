@@ -10,6 +10,7 @@
 2. 點對話框逐句推進劇情，選項會改變 7 項數值：GPA、肝指數、存款（萬）、快樂、人緣、自尊（孔乙己值）、實力。
 3. 有些選項有門檻（例如 GPA 太低推甄會被已讀不回）；路上還會隨機插入台灣日常事件。
 4. 走到十年後依你的路線、旗標與數值判定結局，解鎖結局圖鑑，可複製分享文案。進度自動存檔，可續玩。
+5. 對話有梗圖肖像與表情：10 張人物臉（平靜／熬夜崩潰／得意有錢／不甘心／精英／教授／快樂小狗／伴侶／媽媽／長輩）依說話者、台詞關鍵字與數值自動換臉，每個節點上方還有場景橫幅圖；數值面板預設收合、一行摘要，手機一屏看得到肖像＋對話＋選項。
 
 ## 內容規模（實際統計）
 
@@ -48,6 +49,7 @@ python3 -m http.server 8765
 # 開 http://localhost:8765/
 node tools/check.mjs      # 節點圖 / 死路 / 數值鍵檢查
 node tools/simulate.mjs   # 4000 局隨機模擬：通關與結局可達性
+node tools/portrait-test.mjs  # 239 句台詞的肖像/表情/場景觸發統計
 ```
 
 ## 圖片來源
@@ -56,4 +58,4 @@ node tools/simulate.mjs   # 4000 局隨機模擬：通關與結局可達性
 
 ## Git flow
 
-`feature/game` → `develop` → `main`，GitHub Pages 由 `main` 根目錄發布。
+`feature/game`、`feature/portraits` → `develop` → `main`，GitHub Pages 由 `main` 根目錄發布。
